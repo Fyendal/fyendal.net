@@ -684,7 +684,7 @@ export const monHighRarity: Record<string, CardScript> = {
   "blasmophet, the soul harvester|0": {
     activated: { cost: 0, isAttack: true, goAgain: false, oncePerTurn: true },
     onAttackDeclared(ctx) {
-      const cards = ctx.player(ctx.seat).hand.filter((card) => ctx.cardTypes(card).includes("shadow"));
+      const cards = ctx.player(ctx.seat).hand.filter((card) => hasCardSubtype(ctx, card, "shadow"));
       if (cards.length)
         ctx.requestCardChoice(
           "blasmophet-hand",
@@ -699,7 +699,9 @@ export const monHighRarity: Record<string, CardScript> = {
       if (option === "no") return;
       if (hook === "blasmophet-hand") {
         if (!ctx.player(ctx.seat).hand.some((card) => card.instanceId === Number(option))) return;
-        const soul = ctx.link?.targetAllyId === undefined ? ctx.player(opponentSeat(ctx)).soul : [];
+        // CR 7.2.3b: an attacked ally's controller is still the defending hero.
+        const soul = ctx.player(opponentSeat(ctx)).soul;
+        // Queue the soul choice before banishing so Hooves' banish prompt follows it, as the trigger resolves first.
         if (soul.length)
           ctx.requestCardChoice(
             "blasmophet-soul",
@@ -722,7 +724,7 @@ export const monHighRarity: Record<string, CardScript> = {
   "ursur, the soul reaper|0": {
     activated: { cost: 0, isAttack: true, goAgain: false, oncePerTurn: true },
     onAttackDeclared(ctx) {
-      if (ctx.link?.targetAllyId === undefined && ctx.player(opponentSeat(ctx)).soul.length) ctx.grantGoAgain();
+      if (ctx.player(opponentSeat(ctx)).soul.length) ctx.grantGoAgain();
     },
   },
   "ravenous meataxe|0": attackingWeapon(2, {
