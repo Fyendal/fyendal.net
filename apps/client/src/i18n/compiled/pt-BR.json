@@ -16838,6 +16838,12 @@
       "value": "Revele a carta do topo do seu deck"
     }
   ],
+  "card.trigger.common.decompose": [
+    {
+      "type": 0,
+      "value": "Decompose"
+    }
+  ],
   "card.trigger.common.defend.add": [
     {
       "type": 0,

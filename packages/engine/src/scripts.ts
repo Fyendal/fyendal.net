@@ -1795,8 +1795,8 @@ export interface CardScript {
    * reaction step. `amount` is the change caused by that one engine command,
    * not the attack's aggregate bonus. */
   onFriendlyAttackPowerGained?(ctx: ScriptCtx, amount: number): void;
-  /** Legacy card-data marker retained for script compatibility. Defend costs
-   * are paid by requestPayment/requestXPayment when the trigger resolves. */
+  /** Resources the onDefend trigger asks its controller to pay (the minimum
+   * for an X payment), so auto-pass stops for a source that can cover it. */
   defendCost?: number;
   /** State-based destruction (Suspense's "when this has no suspense counters,
    *  destroy it"): at intent boundaries, a board permanent whose named counter

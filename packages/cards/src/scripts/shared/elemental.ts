@@ -309,7 +309,19 @@ export function decompose(
     );
   };
   return {
-    ...(trigger === "attack" ? { onAttackDeclared: offer } : { onPlay: offer }),
+    ...(trigger === "attack"
+      ? {
+          triggers: [
+            {
+              event: "attack-declared",
+              sourceZone: "self",
+              label: "Decompose",
+              labelMessage: decisionMessage("card.trigger.common.decompose"),
+              effect: offer,
+            },
+          ],
+        }
+      : { onPlay: offer }),
     onChoose(ctx, rawHook, option) {
       // PEN used "pen-"-prefixed hooks; pending decisions in stored games may still carry them.
       const hook = rawHook.replace(/^pen-/, "");

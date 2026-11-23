@@ -1640,6 +1640,7 @@
   "card.trigger.common.damaged.life.lose": "受到伤害的英雄失去 {amount} 点生命",
   "card.trigger.common.dawnblade.counters.remove": "Dawnblade 本回合未 on hit；移除所有 +1 力量指示物",
   "card.trigger.common.decay": "衰败 (Decay)",
+  "card.trigger.common.decompose": "分解 (Decompose)",
   "card.trigger.common.deck.banish.power": "放逐牌，直到找到一张力量为 {amount} 的牌",
   "card.trigger.common.deckbottom.owner": "将此牌置于其拥有者的牌库底部",
   "card.trigger.common.decktop.arsenal.faceup": "将你的牌库顶牌面朝上置入 arsenal",

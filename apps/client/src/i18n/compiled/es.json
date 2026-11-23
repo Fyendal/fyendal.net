@@ -16458,6 +16458,12 @@
       "value": "Revela la carta superior de tu mazo"
     }
   ],
+  "card.trigger.common.decompose": [
+    {
+      "type": 0,
+      "value": "Decompose"
+    }
+  ],
   "card.trigger.common.defend.add": [
     {
       "type": 0,

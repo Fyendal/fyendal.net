@@ -703,6 +703,7 @@ export const outHighRarity: Record<string, CardScript> = {
     },
   },
   "vambrace of determination|0": {
+    defendCost: 1,
     activated: {
       cost: 1,
       isAttack: false,

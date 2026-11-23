@@ -1413,6 +1413,7 @@ export const upr: Record<string, CardScript> = mergeSetScripts("UPR", uprHighRar
     },
   },
   "flex|1": {
+    defendCost: 2,
     onAttackDeclared(ctx) {
       ctx.requestPayment(
         "flex",
@@ -1432,6 +1433,7 @@ export const upr: Record<string, CardScript> = mergeSetScripts("UPR", uprHighRar
     },
   },
   "flex|2": {
+    defendCost: 2,
     onAttackDeclared(ctx) {
       ctx.requestPayment(
         "flex",
@@ -1451,6 +1453,7 @@ export const upr: Record<string, CardScript> = mergeSetScripts("UPR", uprHighRar
     },
   },
   "flex|3": {
+    defendCost: 2,
     onAttackDeclared(ctx) {
       ctx.requestPayment(
         "flex",

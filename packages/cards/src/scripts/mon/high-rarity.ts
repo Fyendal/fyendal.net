@@ -366,6 +366,7 @@ export const monHighRarity: Record<string, CardScript> = {
     },
   },
   "phantasmal footsteps|0": {
+    defendCost: 1,
     onDefend(ctx) {
       ctx.requestPayment(
         "footsteps-defense",

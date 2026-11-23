@@ -17,6 +17,13 @@ const CARD_DRAW_VALUE = 3;
 
 const TWO_DRACONIC_LINKS = /if you control 2 or more draconic chain links, this gets go again/i;
 
+/** Oath of Loyalty must be the turn's first action, counting actions taken before this solve. */
+export function oathOfLoyaltyPlayable(input: BotPolicyInput): (view: SolverView) => boolean {
+  const acted = input.view.activePlayer === input.seat &&
+    (input.view.turnFacts?.players[input.seat]?.actionsThisTurn ?? 0) > 0;
+  return (view) => !acted && view.flag("played") === 0 && view.flag("attacks") === 0;
+}
+
 function isDagger(card: SolverCard): boolean {
   return card.kind === "weapon" && card.traits.includes("dagger");
 }
@@ -162,7 +169,7 @@ export function cindraSolverRules(input: BotPolicyInput): HeroSolverRules {
           });
           break;
         case "oath of loyalty":
-          patch.canPlay = (view) => view.flag("played") === 0 && view.flag("attacks") === 0;
+          patch.canPlay = oathOfLoyaltyPlayable(input);
           patch.after = () => ({ flags: { onlyDraconic: 1 } });
           break;
         case "ravenous rabble":

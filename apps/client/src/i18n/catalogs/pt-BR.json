@@ -1640,6 +1640,7 @@
   "card.trigger.common.damaged.life.lose": "O herói que recebeu dano perde {amount} de vida",
   "card.trigger.common.dawnblade.counters.remove": "Dawnblade não acertou neste turno; remova todos os marcadores de +1 de poder",
   "card.trigger.common.decay": "Decay",
+  "card.trigger.common.decompose": "Decompose",
   "card.trigger.common.deck.banish.power": "Faça banish de cartas até encontrar uma carta com {amount} de poder",
   "card.trigger.common.deckbottom.owner": "Coloque esta carta no fundo do deck do dono",
   "card.trigger.common.decktop.arsenal.faceup": "Coloque a carta do topo do seu deck com a face para cima no seu arsenal",

@@ -54,6 +54,7 @@ import {
 } from "./scripts.js";
 import { additionalTargetsAroundPrimary, currentLink, findCardAnywhere } from "./zoneQueries.js";
 import { queuedAttackObjects } from "./attackQueue.js";
+import { attackLayerGoAgain } from "./attacks.js";
 import { controlledPermanents } from "./sourceQueries.js";
 import { heroAbilitiesDisabled } from "./stateQueries.js";
 import { activatedAbilityUsage, grantedAuraAttackAvailable } from "./abilityRules.js";
@@ -1183,6 +1184,7 @@ function projectState(
       // are snapshotted before chain-link modifiers expire.
       goAgain: link.goAgain ||
         (!link.resolved && (
+          attackLayerGoAgain(state, link) ||
           conditionalModifierGrantsGoAgain(state, link, attack) ||
           conditionalScriptGrantsGoAgain(state, runtime, link)
         )),
@@ -1253,6 +1255,9 @@ function projectState(
         : {}),
       ...(weaponAttacksProhibited(player) ? { weaponAttacksProhibited: true } : {}),
       ...actionLimitFact(state, player as PlayerState),
+      ...(Number(player.flags.actionsPlayedOrActivatedThisTurn) > 0
+        ? { actionsThisTurn: Number(player.flags.actionsPlayedOrActivatedThisTurn) }
+        : {}),
       playedSubtypes: Object.keys(player.flags)
         .filter((flag) => flag.startsWith("playedSubtype:") && player.flags[flag] === true)
         .map((flag) => flag.slice("playedSubtype:".length))

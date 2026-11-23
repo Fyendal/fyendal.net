@@ -15360,6 +15360,12 @@
       "value": "展示你的牌库顶牌"
     }
   ],
+  "card.trigger.common.decompose": [
+    {
+      "type": 0,
+      "value": "分解 (Decompose)"
+    }
+  ],
   "card.trigger.common.defend.add": [
     {
       "type": 0,

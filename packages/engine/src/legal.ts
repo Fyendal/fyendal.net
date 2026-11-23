@@ -1632,6 +1632,18 @@ function withSpentResourceSources(
   return { ...state, players };
 }
 
+/** Declared `defendCost`s of the seat's "when this defends" triggers on the
+ * stack that its floating resources can't yet cover. */
+function pendingDefendCosts(state: GameStateInternal, seat: number): number[] {
+  const floating = (state.players[seat] as PlayerState).resources;
+  return state.stack.flatMap((layer) => {
+    const effect = layer.engineEffect;
+    if (layer.seat !== seat || effect?.kind !== "on-defend-hook") return [];
+    const cost = scriptOf(state, effect.source.cardId, effect.source)?.defendCost ?? 0;
+    return cost > floating ? [cost] : [];
+  });
+}
+
 /** True when the only intents in `legal` that `isPassive` doesn't excuse are
  * resource-only activations, and spending all of them still unlocks nothing
  * else. Such a window offers no real choice, so auto-pass may skip it. A card
@@ -1641,7 +1653,8 @@ function withSpentResourceSources(
  * (a from-hand source can empty the hand another source requires); each
  * source is counted once, so the loop ends. Activation costs other than
  * leaving the hand are ignored, which can only make the check stop more
- * often, never skip a usable window. */
+ * often, never skip a usable window. Covering the `defendCost` of the seat's
+ * pending "when this defends" trigger also counts as unlocking a play. */
 export function onlyIdleResourceSources(
   state: GameStateInternal,
   runtime: EngineRuntime,
@@ -1649,6 +1662,7 @@ export function onlyIdleResourceSources(
   legal: readonly GameIntent[],
   isPassive: (intent: GameIntent) => boolean,
 ): boolean {
+  const defendCosts = pendingDefendCosts(state, seat);
   const counted = new Set<string>();
   let funded = state;
   let intents = legal;
@@ -1670,6 +1684,8 @@ export function onlyIdleResourceSources(
     }
     if (gained === 0) return true;
     funded = withSpentResourceSources(funded, seat, gained, spent);
+    const floating = (funded.players[seat] as PlayerState).resources;
+    if (defendCosts.some((cost) => cost <= floating)) return false;
     intents = legalIntents(funded, runtime, seat);
   }
 }

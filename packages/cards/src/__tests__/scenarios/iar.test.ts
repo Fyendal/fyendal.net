@@ -786,6 +786,27 @@ describe("IAR cards", () => {
     expect(g.state.players[0]!.actionPoints).toBe(1);
   });
 
+  it("Viserai, Usurper's go again shows on the chain before the attack is declared", () => {
+    const g = scenario({ seats: [
+      {
+        hero: "rhinar",
+        heroKey: "IAR107B",
+        hand: ["demonbound gloomblade|1", "runic reaving|1"],
+        board: ["runechant|0"],
+        equipment: NO_EQUIPMENT,
+      },
+      { hero: "dorinthea", life: 20, equipment: NO_EQUIPMENT },
+    ] });
+
+    // Usurp's destroyed Runechant leaves its arcane trigger ahead of the attack-layer.
+    g.play("demonbound gloomblade|1", { settle: false });
+    const runechant = g.state.players[0]!.board.find((card) => card.cardId === RUNECHANT_ID)!;
+    g.doRaw({ kind: "choose", optionId: String(runechant.instanceId) });
+
+    expect(g.state.chain[0]?.flags.attackStepBegan).toBeUndefined();
+    expect(projectStateFor(g.state, 0).chain[0]?.goAgain).toBe(true);
+  });
+
   it("Viserai, Usurper gives go again when Malefic Incantation causes the traverse", () => {
     const g = scenario({ seats: [
       {

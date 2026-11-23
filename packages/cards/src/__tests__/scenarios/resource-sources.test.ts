@@ -147,6 +147,34 @@ describe("resource-only activations and auto-pass", () => {
     expect(idle(g)).toBe(false);
   });
 
+  it("stops for the Tunic only when it covers a pending defend trigger's cost", () => {
+    const defendTriggerWindow = (defender: string, resources = 0): Scenario => {
+      const g = scenario({
+        seats: [
+          {
+            hero: "rhinar",
+            weapons: [],
+            resources,
+            hand: [defender],
+            equipment: { chest: "fyendal's spring tunic|0" },
+          },
+          { hero: "dorinthea", hand: ["head jab|1"] },
+        ],
+        active: 1,
+      });
+      g.state.players[0]!.equipment.chest!.counters = { energy: 3 };
+      g.play("head jab|1").blockWith(defender).passUntilLayer("When this defends");
+      for (let guard = 0; guard < 4 && g.state.pendingDecision?.player !== 0; guard++) g.passPriority();
+      expect(g.stackLabels()).toContain("When this defends");
+      return g;
+    };
+    expect(idle(defendTriggerWindow("rampart of the ram's head|0"))).toBe(false);
+    // Flex asks for 2, which the Tunic's 1 can't reach…
+    expect(idle(defendTriggerWindow("flex|1"))).toBe(true);
+    // …and floating resources that already pay Rampart need no Tunic.
+    expect(idle(defendTriggerWindow("rampart of the ram's head|0", 1))).toBe(true);
+  });
+
   it("still performs the gain for an ability built with resourceAbility", () => {
     const g = withChargedTunic({ weapons: [] });
     g.activate("fyendal's spring tunic|0").expectResources(0, 1);

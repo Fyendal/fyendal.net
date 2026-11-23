@@ -714,6 +714,8 @@ export interface PlayerTurnFactsView {
   /** Public: a delayed cap (Red in the Ledger) on actions this player may play
    * or activate during `turn`, with how many remain. Omitted when none applies. */
   actionLimit?: { turn: number; remaining: number };
+  /** Public: actions this player has played or activated this turn. Omitted when zero. */
+  actionsThisTurn?: number;
   playedSubtypes: string[];
   /** Public permanent instance ids whose once-per-turn triggered effects have
    * already been consumed this turn. */

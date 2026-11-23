@@ -43,7 +43,7 @@ import {
   noteActionPlayedOrActivated,
 } from "./cardLifecycle.js";
 import { attackCostReductionForTarget, consumeAttackCostReductions } from "./playRules.js";
-import { actionLimitReached, consumeFirstActionExtraCost, consumeFirstAttackExtraCost, firstActionExtraCost, firstAttackExtraCost, goAgainSuppressed } from "./ruleQueries.js";
+import { actionLimitReached, attacksCannotGainGoAgain, consumeFirstActionExtraCost, consumeFirstAttackExtraCost, firstActionExtraCost, firstAttackExtraCost, goAgainSuppressed, linkGoAgainBlocked } from "./ruleQueries.js";
 import { weaponAttacksProhibited } from "./combatRestrictions.js";
 
 import {
@@ -349,6 +349,18 @@ export function declareAttack(
   // until that layer resolves and the Attack Step begins.
   if (!targetsAlreadyDeclared) state.stack.push(...spectraLayers(state, seat, linkTargetIds(link)));
   runtime.dispatchFlow("enterAttackLayerWindow", state);
+}
+
+/** Go again an attack-layer will have once its Attack Step begins, so the
+ * chain shows it while the layer waits (same reads as `beginAttackStep`). */
+export function attackLayerGoAgain(state: GameStateInternal, link: ChainLinkState): boolean {
+  if (link.flags.attackStepBegan === true || linkGoAgainBlocked(state, link)) return false;
+  const card = link.attackingCard;
+  if (link.flags.inherentGoAgainAtLayer === true || instanceHasKeyword(state, card, "go again", { gained: false })) {
+    return true;
+  }
+  if (attacksCannotGainGoAgain(state, link.attacker)) return false;
+  return link.flags.grantedGoAgainAtLayer === true || attackGoAgain(state, card, link.attackCardType);
 }
 
 /** Resolve the attack-layer into the Attack Step. Only now does the object

@@ -1640,6 +1640,7 @@
   "card.trigger.common.damaged.life.lose": "The damaged hero loses {amount} life",
   "card.trigger.common.dawnblade.counters.remove": "Dawnblade hasn't hit this turn; remove all +1 power counters",
   "card.trigger.common.decay": "Decay",
+  "card.trigger.common.decompose": "Decompose",
   "card.trigger.common.deck.banish.power": "Banish cards until a card with {amount} power is found",
   "card.trigger.common.deckbottom.owner": "Put this on the bottom of its owner's deck",
   "card.trigger.common.decktop.arsenal.faceup": "Put the top card of your deck face up into your arsenal",

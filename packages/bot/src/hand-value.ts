@@ -69,6 +69,7 @@ function handKey(input: BotPolicyInput, factory: HeroRulesFactory): string {
       ? []
       : [
         me.resources, me.actionPoints, ids(me.pitch), ids(me.soul),
+        input.view.turnFacts?.players[input.seat]?.actionsThisTurn ?? 0,
         ids(input.view.chain.map((link) => link.attackingCard)),
         input.view.chain.map((link) => `${link.attackValue}:${link.goAgain ? 1 : 0}:${link.resolved ? 1 : 0}`),
       ],

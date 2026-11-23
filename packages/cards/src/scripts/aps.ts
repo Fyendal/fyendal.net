@@ -183,6 +183,7 @@ export const aps: Record<string, CardScript> = {
     },
   },
   "boots to the boards|0": {
+    defendCost: 1,
     onDefend(ctx) {
       ctx.requestXPayment(
         "aps-boots",

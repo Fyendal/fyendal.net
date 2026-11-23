@@ -152,6 +152,33 @@ describe("ROS — Earth heroes and Decompose", () => {
       .expectAP(1, 1);
   });
 
+  it("Plow Under's Decompose trigger can be answered before it resolves", () => {
+    const g = scenario({
+      seats: [
+        {
+          hero: "rhinar",
+          hand: ["plow under|2", BLUE],
+          graveyard: ["wounding blow|1", "autumn's touch|1", "autumn's touch|2"],
+        },
+        { hero: "dorinthea", life: 15, hand: [BLUE], arsenal: ["sigil of solace|1"] },
+      ],
+    });
+
+    g.play("plow under|2", { pitch: [BLUE], settle: false }).passUntilLayer("Decompose");
+    g.passPriority();
+    expect(g.state.priorityPlayer).toBe(1);
+    const sigil = legalIntents(g.state, 1).find((intent) => intent.kind === "play-from-arsenal");
+    expect(sigil).toBeDefined();
+    g.doRaw(sigil!)
+      .settle()
+      .expectLife(1, 18)
+      .chooseCard("autumn's touch|1")
+      .chooseCard("autumn's touch|2")
+      .chooseCard("wounding blow|1")
+      .expectZoneSize(1, "arsenal", 0)
+      .expectInZone(1, "sigil of solace|1", "graveyard");
+  });
+
   it("Rootbound Carapace counts face-up Colors of Aria as Earth for Decompose", () => {
     const g = scenario({
       active: 1,

@@ -373,7 +373,7 @@ describe("decompose", () => {
         ],
       }), fakePlayer(1)],
     });
-    decompose("attack", () => undefined).onAttackDeclared!(ctx);
+    decompose("attack", () => undefined).triggers![0]!.effect!(ctx);
     expect(called("requestCardChoice")).toEqual([]);
   });
 });

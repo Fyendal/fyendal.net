@@ -1667,6 +1667,7 @@ function playerTurnFacts(value: unknown): value is PlayerTurnFactsView {
     "physicalDamageDealt", "arcaneDamageDealt", "damageTaken",
     "physicalDamageTaken", "arcaneDamageTaken", "banishedSixPlusThisTurn",
     "chargesThisTurn", "yellowSoulThisTurn", "soulBanishedThisChain", "weaponAttacksProhibited", "actionLimit",
+    "actionsThisTurn",
   ], [
     "attacks", "weaponAttacks", "playedSubtypes", "usedOncePerTurnEffectSourceIds", "dealtDamage",
     "physicalDamageDealt", "arcaneDamageDealt", "damageTaken",
@@ -1680,6 +1681,7 @@ function playerTurnFacts(value: unknown): value is PlayerTurnFactsView {
     && optional(facts.soulBanishedThisChain, nonNegativeInteger)
     && optional(facts.weaponAttacksProhibited, (value): value is boolean => typeof value === "boolean")
     && optional(facts.actionLimit, actionLimitFact)
+    && optional(facts.actionsThisTurn, nonNegativeInteger)
     && shortStrings(facts.playedSubtypes)
     && array(facts.usedOncePerTurnEffectSourceIds, instanceId, MAX_CARDS)
     && typeof facts.dealtDamage === "boolean"

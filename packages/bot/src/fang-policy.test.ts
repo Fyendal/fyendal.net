@@ -274,6 +274,20 @@ describe("Fang policy", () => {
     expect(lifeBefore - state.players[1]!.life).toBeGreaterThanOrEqual(13);
   });
 
+  it("room 4398AA: swings the Veins after another action, since Oath of Loyalty is no longer playable", () => {
+    let state = newGame(4398);
+    addFealty(state, 2);
+    // Oath of Loyalty, Relentless Pursuit, Pledge Fealty.
+    replaceHand(state, 0, ["HNT149", "HNT229", "HNT164"]);
+    state.players[0]!.resources = 1;
+    const pursuit = state.players[0]!.hand[1]!.instanceId;
+    state = apply(state, 0, { kind: "play-card", instanceId: pursuit, pitchInstanceIds: [], pitchRequired: 0 });
+    const turn = playTurn(state);
+
+    expect(turn.swings).toBe(2);
+    expect(names(turn.played)).toContain("Pledge Fealty");
+  });
+
   it("room 07977C: adds a fresh Valiant Dynamo to a block because both Veins repair it", () => {
     const state = createGame({
       decklists: [fangDeck(decklists.rhinar), decklists.rhinar],

@@ -1,6 +1,6 @@
 import type { CardData, CardView } from "@fyendal/shared";
 import { cardTraits, cardUses, combineEffects, type HeroSolverRules, type SolverCardPatch } from "./card-model.js";
-import { FEALTY_TOKEN_VALUE } from "./cindra-rules.js";
+import { FEALTY_TOKEN_VALUE, oathOfLoyaltyPlayable } from "./cindra-rules.js";
 import { printedPump } from "./dorinthea-rules.js";
 import type { SolverCard, SolverEffect, SolverView } from "./hand-solver.js";
 import type { BotPolicyInput } from "./policy.js";
@@ -211,7 +211,7 @@ export function fangSolverRules(input: BotPolicyInput): HeroSolverRules {
         patch.after = (view) => view.flag("mark") >= 1 ? { flags: { fealty: view.flag("fealty") + 1 } } : undefined;
         break;
       case "oath of loyalty":
-        patch.canPlay = (view) => view.flag("played") === 0 && view.flag("attacks") === 0;
+        patch.canPlay = oathOfLoyaltyPlayable(input);
         patch.after = () => ({ flags: { onlyDraconic: 1 } });
         break;
       case "blaze headlong":
