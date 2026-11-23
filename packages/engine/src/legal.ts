@@ -40,6 +40,7 @@ import type { ActivatedAbility, CardScript } from "./scripts.js";
 import { windowInstantPlays } from "./triggers.js";
 import { TOKEN_SKIP_INTENTS, currentTokenSkip } from "./tokenSkip.js";
 import { controlledPermanents } from "./sourceQueries.js";
+import { arcaneBarrierCosts } from "./damageResolution.js";
 import { abilitiesAsInstantForCard, abilityResourceCost, actionAbilityRestrictedByModifier, activatedAbilityAvailable, activatedAbilityTargetOptions, activatedEffectCardCostOptions, canPayAbilityLifeCost, canPayActivatedEffectCardCosts, discardCostOptions, effectiveAbilityList } from "./abilityRules.js";
 import { alternativePlayCostOptions, boostCountForCardPlay, canPlayAsInstant, canRuneGate, cardPlayCost, cardPlayReductionForSeat, cardPlayRestrictedByModifier, playOriginRestricted, cardsPlayableFromArsenal, cardsPlayableFromZone, playFromZoneRequiresInstant, playTargetOptions } from "./playRules.js";
 import { canPayRequiredHandCardsForAdditionalCost, pitchProhibitedByEffect, pitchValueOfInstance } from "./resources.js";
@@ -1644,6 +1645,19 @@ function pendingDefendCosts(state: GameStateInternal, seat: number): number[] {
   });
 }
 
+/** Arcane Barrier costs floating resources can't yet cover, while an opposing
+ * layer may deal arcane damage; only card layers can declare that, so ability
+ * and trigger layers always count. */
+function pendingArcaneBarrierCosts(state: GameStateInternal, runtime: EngineRuntime, seat: number): number[] {
+  const threatened = state.stack.some((layer) =>
+    layer.seat !== seat &&
+    (!layer.card || scriptOf(state, layer.card.cardId, layer.card)?.arcaneDamageEffect === true)
+  );
+  if (!threatened) return [];
+  const floating = (state.players[seat] as PlayerState).resources;
+  return arcaneBarrierCosts(state, runtime, seat).filter((cost) => cost > floating);
+}
+
 /** True when the only intents in `legal` that `isPassive` doesn't excuse are
  * resource-only activations, and spending all of them still unlocks nothing
  * else. Such a window offers no real choice, so auto-pass may skip it. A card
@@ -1654,7 +1668,8 @@ function pendingDefendCosts(state: GameStateInternal, seat: number): number[] {
  * source is counted once, so the loop ends. Activation costs other than
  * leaving the hand are ignored, which can only make the check stop more
  * often, never skip a usable window. Covering the `defendCost` of the seat's
- * pending "when this defends" trigger also counts as unlocking a play. */
+ * pending "when this defends" trigger, or an Arcane Barrier cost against a
+ * pending arcane layer, also counts as unlocking a play. */
 export function onlyIdleResourceSources(
   state: GameStateInternal,
   runtime: EngineRuntime,
@@ -1662,7 +1677,7 @@ export function onlyIdleResourceSources(
   legal: readonly GameIntent[],
   isPassive: (intent: GameIntent) => boolean,
 ): boolean {
-  const defendCosts = pendingDefendCosts(state, seat);
+  const pendingCosts = [...pendingDefendCosts(state, seat), ...pendingArcaneBarrierCosts(state, runtime, seat)];
   const counted = new Set<string>();
   let funded = state;
   let intents = legal;
@@ -1685,7 +1700,7 @@ export function onlyIdleResourceSources(
     if (gained === 0) return true;
     funded = withSpentResourceSources(funded, seat, gained, spent);
     const floating = (funded.players[seat] as PlayerState).resources;
-    if (defendCosts.some((cost) => cost <= floating)) return false;
+    if (pendingCosts.some((cost) => cost <= floating)) return false;
     intents = legalIntents(funded, runtime, seat);
   }
 }

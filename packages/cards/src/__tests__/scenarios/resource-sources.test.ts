@@ -175,6 +175,27 @@ describe("resource-only activations and auto-pass", () => {
     expect(idle(defendTriggerWindow("rampart of the ram's head|0", 1))).toBe(true);
   });
 
+  it("stops for the Tunic only when it covers Arcane Barrier against a pending arcane layer", () => {
+    const shockWindow = (legs: string | null, resources = 0): Scenario => {
+      const g = scenario({
+        seats: [
+          { hero: "rhinar", weapons: [], resources, equipment: { chest: "fyendal's spring tunic|0", legs } },
+          { hero: "dorinthea", hand: ["burn up // shock|1"] },
+        ],
+        active: 1,
+      });
+      g.state.players[0]!.equipment.chest!.counters = { energy: 3 };
+      g.play("burn up // shock|1", { meldSide: "right", settle: false }).passPriority();
+      expect(g.state.pendingDecision).toMatchObject({ kind: "priority-window", player: 0 });
+      return g;
+    };
+    expect(idle(shockWindow("nullrune boots|0"))).toBe(false);
+    // No barrier to pay for…
+    expect(idle(shockWindow(null))).toBe(true);
+    // …or floating resources that already pay it need no Tunic.
+    expect(idle(shockWindow("nullrune boots|0", 1))).toBe(true);
+  });
+
   it("still performs the gain for an ability built with resourceAbility", () => {
     const g = withChargedTunic({ weapons: [] });
     g.activate("fyendal's spring tunic|0").expectResources(0, 1);

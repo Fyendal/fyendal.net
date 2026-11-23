@@ -843,3 +843,23 @@ describe("UPR — bounded multi-card choices", () => {
     s.expectInZone(0, "channel the bleak expanse|3", "board");
   });
 });
+
+describe("UPR — Coronet Peak", () => {
+  it("lets the activating player target their own hero", () => {
+    const g = scenario({
+      seats: [
+        { hero: "rhinar", hand: ["wrecker romp|1"], resources: 3, equipment: { head: "coronet peak|0" } },
+        { hero: "dorinthea", hand: [BLUE] },
+      ],
+    });
+    g.activate("coronet peak|0");
+    expect(g.state.pendingDecision?.defaultOption).toBe("opposing hero");
+    g.chooseOption("your hero");
+    expect(g.state.pendingDecision).toMatchObject({ player: 0, chooseHook: "coronet:pay:0" });
+    const own = g.state.players[0]!.hand[0]!.instanceId;
+    const opposing = g.state.players[1]!.hand[0]!.instanceId;
+    g.chooseOption("no").chooseCard(RED);
+    expect(g.state.players[0]!.graveyard.map((card) => card.instanceId)).toContain(own);
+    expect(g.state.players[1]!.graveyard.map((card) => card.instanceId)).not.toContain(opposing);
+  });
+});

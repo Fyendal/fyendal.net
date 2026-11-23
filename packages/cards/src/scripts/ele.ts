@@ -11,6 +11,7 @@ import {
   decisionMessage,
   decisionPrompt,
   discardUnlessPay,
+  discardUnlessPayOnChoose,
   entersArenaTrigger,
   equipmentZoneCards,
   faceUpGraveyard,
@@ -45,28 +46,6 @@ const explosiveGrowthDamage: TriggerDef = {
   condition: (ctx, eventCard) => dealtByThis(ctx, eventCard) && isFused(ctx),
   effect: (ctx) => ctx.addModifier({ scope: "combat-chain", attack: 1 }),
 };
-
-function discardUnlessPayOnChoose(ctx: ScriptCtx, hook: string, option: string, key: string): boolean {
-  const payment = new RegExp(`^${key}:pay:(\\d+)$`).exec(hook);
-  if (payment) {
-    const target = Number(payment[1]);
-    if (option !== "paid" && ctx.player(target).hand.length > 0) {
-      ctx.requestCardChoice(
-        `${key}:discard:${target}`,
-        decisionPrompt(`${ctx.data.name}: choose a card to discard`, "card.common.card.discard.choose.named", {
-          values: { card: { kind: "card", cardId: ctx.self.cardId } },
-        }),
-        ctx.player(target).hand.map((card) => card.instanceId),
-        target,
-      );
-    }
-    return true;
-  }
-  const discard = new RegExp(`^${key}:discard:(\\d+)$`).exec(hook);
-  if (!discard) return false;
-  ctx.discardCard(Number(discard[1]), Number(option));
-  return true;
-}
 
 function fusedDominate(type: "ice" | "earth" | "lightning"): CardScript {
   return withFusion(type, {
@@ -1294,10 +1273,16 @@ export const ele: Record<string, CardScript> = mergeSetScripts("ELE", eleHighRar
       timing: "instant",
       destroySelfCost: true,
       canActivate: (ctx) => ctx.getFlag("player", "iceFusedThisTurn") === true,
-      onActivate: (ctx) => discardUnlessPay(ctx, opponentSeat(ctx), 2, "amulet-ice"),
+      onActivate: (ctx) =>
+        requestHeroChoice(ctx, "amulet-ice-hero", `${ctx.data.name}: choose target hero`, "card.common.target.hero.choose", {
+          values: { card: { kind: "card", cardId: ctx.self.cardId } },
+          defaultOption: "opposing hero",
+        }),
     },
     onChoose(ctx, hook, option) {
-      discardUnlessPayOnChoose(ctx, hook, option, "amulet-ice");
+      const seat = hook === "amulet-ice-hero" ? heroChoiceSeat(ctx, option) : undefined;
+      if (seat !== undefined) discardUnlessPay(ctx, seat, 2, "amulet-ice");
+      else discardUnlessPayOnChoose(ctx, hook, option, "amulet-ice");
     },
   },
 

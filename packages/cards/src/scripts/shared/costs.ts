@@ -221,3 +221,27 @@ export function discardUnlessPay(ctx: ScriptCtx, target: number, cost: number, k
     target,
   );
 }
+
+/** Answers for `discardUnlessPay` decisions under `key`; false for other hooks. */
+export function discardUnlessPayOnChoose(ctx: ScriptCtx, hook: string, option: string, key: string): boolean {
+  const payment = new RegExp(`^${key}:pay:(\\d+)$`).exec(hook);
+  if (payment) {
+    const target = Number(payment[1]);
+    const player = ctx.state.players[target]!;
+    if (option !== "paid" && player.hand.length > 0) {
+      ctx.requestCardChoice(
+        `${key}:discard:${target}`,
+        decisionPrompt(`${ctx.data.name}: choose a card to discard`, "card.common.card.discard.choose.named", {
+          values: { card: { kind: "card", cardId: ctx.self.cardId } },
+        }),
+        player.hand.map((card) => card.instanceId),
+        target,
+      );
+    }
+    return true;
+  }
+  const discard = new RegExp(`^${key}:discard:(\\d+)$`).exec(hook);
+  if (!discard) return false;
+  ctx.discardCard(Number(discard[1]), Number(option));
+  return true;
+}

@@ -8,6 +8,7 @@ import {
   decisionMessage,
   decisionPrompt,
   discardUnlessPay,
+  discardUnlessPayOnChoose,
   hasCardSubtype,
   heroChoiceSeat,
   isAlly,
@@ -32,29 +33,6 @@ function dealToChosenTarget(ctx: ScriptCtx, option: string, damage: number): voi
   ctx.setState("targetedAlly", target?.allyId === undefined ? 0 : 1);
 }
 
-function handleDiscardUnlessPay(ctx: ScriptCtx, hook: string, option: string, key: string): boolean {
-  const pay = new RegExp(`^${key}:pay:(\\d+)$`).exec(hook);
-  if (pay) {
-    const target = Number(pay[1]);
-    const player = ctx.state.players[target]!;
-    if (option !== "paid" && player.hand.length > 0) {
-      ctx.requestCardChoice(
-        `${key}:discard:${target}`,
-        decisionPrompt(`${ctx.data.name}: choose a card to discard`, "card.common.card.discard.choose.named", {
-          values: { card: { kind: "card", cardId: ctx.self.cardId } },
-        }),
-        player.hand.map((card) => card.instanceId),
-        target,
-      );
-    }
-    return true;
-  }
-  const discard = new RegExp(`^${key}:discard:(\\d+)$`).exec(hook);
-  if (!discard) return false;
-  ctx.discardCard(Number(discard[1]), Number(option));
-  return true;
-}
-
 function aetherIcevein(damage: number): CardScript {
   return withFusion("ice", {
     arcaneDamageEffect: true,
@@ -73,7 +51,7 @@ function aetherIcevein(damage: number): CardScript {
         dealToChosenTarget(ctx, option, damage);
         return;
       }
-      handleDiscardUnlessPay(ctx, hook, option, "icevein");
+      discardUnlessPayOnChoose(ctx, hook, option, "icevein");
     },
   });
 }
@@ -374,7 +352,7 @@ export const siy: Record<string, CardScript> = {
         discardUnlessPay(ctx, heroChoiceSeat(ctx, option)!, 1, "winter");
         return;
       }
-      handleDiscardUnlessPay(ctx, hook, option, "winter");
+      discardUnlessPayOnChoose(ctx, hook, option, "winter");
     },
   },
 };

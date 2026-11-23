@@ -6,11 +6,14 @@ import {
   currentAttackDraconic,
   dealArcane,
   decisionPrompt,
+  discardUnlessPay,
+  discardUnlessPayOnChoose,
   draconicLinks,
   equipmentZoneCards,
   equippedCards,
   faceUpGraveyard,
   hasCardSubtype,
+  heroChoiceSeat,
   hitHookLabel,
   isAlly,
   isAttackAction,
@@ -19,6 +22,7 @@ import {
   ongoingLabel,
   opponentSeat,
   requestDiscardChoice,
+  requestHeroChoice,
   resolveDiscardChoice,
   withFusion,
   wizardActionAsInstant,
@@ -376,37 +380,16 @@ export const uprHighRarity: Record<string, CardScript> = {
       goAgain: true,
       oncePerTurn: true,
       onActivate(ctx) {
-        const seat = opponentSeat(ctx);
-        if (
-          !ctx.requestPayment(
-            "coronet",
-            decisionPrompt("Pay 1 or discard a card", "card.upr.pay.or.discard", { values: { amount: 1 } }),
-            1,
-            seat,
-          )
-        ) {
-          const hand = ctx.player(seat).hand;
-          if (hand.length)
-            ctx.requestCardChoice(
-              "coronet-discard",
-              decisionPrompt("Choose a card to discard", "card.common.card.discard.choose"),
-              hand.map((card) => card.instanceId),
-              seat,
-            );
-        }
+        requestHeroChoice(ctx, "coronet-hero", `${ctx.data.name}: choose target hero`, "card.common.target.hero.choose", {
+          values: { card: { kind: "card", cardId: ctx.self.cardId } },
+          defaultOption: "opposing hero",
+        });
       },
     },
     onChoose(ctx, hook, option) {
-      if (hook === "coronet" && option !== "paid") {
-        const hand = ctx.player(opponentSeat(ctx)).hand;
-        if (hand.length)
-          ctx.requestCardChoice(
-            "coronet-discard",
-            decisionPrompt("Choose a card to discard", "card.common.card.discard.choose"),
-            hand.map((card) => card.instanceId),
-            opponentSeat(ctx),
-          );
-      } else if (hook === "coronet-discard") ctx.discardCard(opponentSeat(ctx), Number(option));
+      const seat = hook === "coronet-hero" ? heroChoiceSeat(ctx, option) : undefined;
+      if (seat !== undefined) discardUnlessPay(ctx, seat, 1, "coronet");
+      else discardUnlessPayOnChoose(ctx, hook, option, "coronet");
     },
   },
   "channel the bleak expanse|3": {

@@ -15,6 +15,7 @@ import {
   isArrow,
   isAttackAction,
   isAura,
+  localizedLog,
   ongoingLabel,
   opponentSeat,
   previousAttackHasName,
@@ -421,8 +422,16 @@ export const evrHighRarity: Record<string, CardScript> = {
     },
   },
   "pulverize|1": {
-    onPlay(ctx) {
-      buffNextAttack(ctx, { attack: 4, appliesToType: ["guardian"] });
+    onHit(ctx) {
+      const target = opponentSeat(ctx);
+      buffNextAttack(ctx, { attack: -4, seat: target, expiresAtEndOfSeatTurn: target });
+      ctx.logPublic(
+        localizedLog("Pulverize: opponent's next attack gets -4{p}", "card.log.wtr.debilitate.attack", {
+          card: { kind: "card", cardId: ctx.self.cardId },
+          target: { kind: "player", seat: target },
+          amount: 4,
+        }),
+      );
     },
     triggers: [
       {

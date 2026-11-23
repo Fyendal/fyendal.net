@@ -396,6 +396,15 @@ function hasArcaneBarrierX(state: GameStateInternal, player: PlayerState): boole
   );
 }
 
+/** The seat's Arcane Barrier costs: each fixed piece, and 1 for Arcane
+ *  Barrier X. */
+export function arcaneBarrierCosts(state: GameStateInternal,
+  runtime: EngineRuntime, seat: number): number[] {
+  const player = state.players[seat] as PlayerState;
+  const pieces = arcaneBarrierPieces(state, runtime, player);
+  return hasArcaneBarrierX(state, player) ? [...pieces, 1] : pieces;
+}
+
 /** Payable barrier totals: subset sums of the live barrier pieces the
  *  player can cover with floating resources plus chi plus pitchable hand cards. */
 function arcaneBarrierOptions(state: GameStateInternal,

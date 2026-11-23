@@ -16,6 +16,24 @@ describe("EVR — registration and combat designs", () => {
     expect(scripts.EVR085).toBeDefined();
   });
 
+  it("Pulverize's hit gives the opponent's first attack next turn -4 power, weapons included", () => {
+    const g = scenario({
+      seats: [
+        { hero: "rhinar", hand: ["pulverize|1"], resources: 10 },
+        { hero: "dorinthea", hand: [], deck: [BLUE, BLUE, BLUE, BLUE] },
+      ],
+    });
+    g.play("pulverize|1")
+      .expectAttackValue(14)
+      .blockWith()
+      .settle()
+      .expectLog("Pulverize: opponent's next attack gets -4{p}")
+      .expectLife(1, 6)
+      .endTurn()
+      .attackWithWeapon()
+      .expectAttackValue(0);
+  });
+
   it("Dreadbore loads an arrow face up, buffs it, and does not attack", () => {
     const g = scenario({
       seats: [
