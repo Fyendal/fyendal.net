@@ -928,6 +928,27 @@ describe("ROS — Lightning and Runeblade", () => {
       .expectInZone(0, "vaporize // shock|2", "graveyard");
   });
 
+  it("Vaporize destroys up to X aura tokens of any name plus one aura costing X or less", () => {
+    const g = scenario({
+      seats: [
+        { hero: "rhinar", hand: ["vaporize // shock|2"] },
+        { hero: "dorinthea", board: ["fealty|0", "vigor|0", "might|0", "sigil of lightning|3"] },
+      ],
+    });
+    g.state.players[0]!.flags["arcaneDamageAmountToSeat:1"] = 2;
+
+    g.play("vaporize // shock|2", { meldSide: "left" })
+      .chooseCard("fealty|0")
+      .chooseCard("vigor|0")
+      .chooseCard("sigil of lightning|3");
+
+    expect(g.state.pendingDecision).toBeNull();
+    g.expectNotInZone(1, "fealty|0", "board")
+      .expectNotInZone(1, "vigor|0", "board")
+      .expectInZone(1, "sigil of lightning|3", "graveyard")
+      .expectInZone(1, "might|0", "board");
+  });
+
   it("Succumb to Temptation makes the next Runeblade attack-action hit discard", () => {
     const g = scenario({
       seats: [

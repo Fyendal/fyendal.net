@@ -499,6 +499,27 @@ function arsenalHit(required: "attack" | "non-attack" | "instant"): CardScript {
   };
 }
 
+function requestVaporizeAura(ctx: ScriptCtx): void {
+  const x = ctx.getState("vaporizeX");
+  const auraOpen = !ctx.getState("vaporizeAuraUsed");
+  const tokensOpen = ctx.getState("vaporizeTokens") < x;
+  const auras = ctx.state.players
+    .flatMap((player) => player.board)
+    .filter((card) => {
+      if (!isAura(ctx, card)) return false;
+      if (ctx.hasCardType(card, "token") && tokensOpen) return true;
+      return auraOpen && (ctx.cardData(card.cardId).cost ?? 0) <= x;
+    });
+  if (!auras.length) return;
+  ctx.requestCardChoice(
+    "vaporize-aura",
+    decisionPrompt("Destroy an eligible aura", "card.ros.aura.destroy.eligible", {
+      optionMessages: commonOptionMessages("done"),
+    }),
+    ["done", ...auras.map((card) => card.instanceId)],
+  );
+}
+
 export const ros: Record<string, CardScript> = {
   "florian|0": {
     replaceFriendlyTokenCreation(ctx, cardId, count) {
@@ -967,25 +988,23 @@ Object.assign(ros, {
       if (ctx.self.meldSide !== "left")
         requestAnyTargetChoice(ctx, "vaporize-shock", 1);
       if (ctx.self.meldSide === "left" || ctx.self.meldSide === "both") {
-        const x = Number(ctx.getPlayerFlag(ctx.seat, `arcaneDamageAmountToSeat:${opponentSeat(ctx)}`));
-        const auras = ctx.state.players
-          .flatMap((player) => player.board)
-          .filter(
-            (card) => isAura(ctx, card) && ((ctx.cardData(card.cardId).cost ?? 0) <= x || ctx.hasCardType(card, "token")),
-          );
-        if (auras.length)
-          ctx.requestCardChoice(
-            "vaporize-aura",
-            decisionPrompt("Destroy an eligible aura", "card.ros.aura.destroy.eligible", {
-              optionMessages: commonOptionMessages("done"),
-            }),
-            ["done", ...auras.map((card) => card.instanceId)],
-          );
+        ctx.setState("vaporizeX", Number(ctx.getPlayerFlag(ctx.seat, `arcaneDamageAmountToSeat:${opponentSeat(ctx)}`)) || 0);
+        requestVaporizeAura(ctx);
       }
     },
     onChoose(ctx: ScriptCtx, hook: string, option: string) {
       if (hook === "vaporize-shock") dealArcaneRecordingAllyTarget(ctx, option, 1);
-      else if (hook === "vaporize-aura" && option !== "done") ctx.destroyPermanent(Number(option));
+      else if (hook === "vaporize-aura" && option !== "done") {
+        const card = ctx.state.players.flatMap((player) => player.board).find((c) => c.instanceId === Number(option));
+        if (!card) return;
+        const tokens = ctx.getState("vaporizeTokens");
+        // A token fills the token budget first so the single-aura slot stays open for a costed aura.
+        if (ctx.hasCardType(card, "token") && tokens < ctx.getState("vaporizeX"))
+          ctx.setState("vaporizeTokens", tokens + 1);
+        else ctx.setState("vaporizeAuraUsed", 1);
+        ctx.destroyPermanent(card.instanceId);
+        requestVaporizeAura(ctx);
+      }
     },
   },
   "heartbeat of candlehold|3": {
