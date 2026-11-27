@@ -13,6 +13,7 @@ import {
   heroChoiceSeat,
   isAlly,
   isFused,
+  isNonAttackAction,
   isWizardNonAttack,
   localizedCardLog,
   opponentSeat,
@@ -138,6 +139,14 @@ function freezeChoice(ctx: ScriptCtx, target: number, option: string): void {
 
 export const siy: Record<string, CardScript> = {
   "iyslander|0": {
+    allowsFriendlyCardPlayAsInstant(ctx, card, zone) {
+      return (
+        zone === "arsenal" &&
+        ctx.state.activePlayer !== ctx.seat &&
+        ctx.cardColor(card) === 3 &&
+        isNonAttackAction(ctx, card)
+      );
+    },
     triggers: [
       {
         event: "card-played",

@@ -301,13 +301,12 @@ describe("MPG — import and Guardian pressure", () => {
       .expectZoneSize(1, "deck", 4);
   });
 
-  it("Gauntlet of Boulderhold buffs only the next Guardian attack played from arsenal", () => {
+  it("Gauntlet of Boulderhold buffs the next Guardian attack played from hand", () => {
     const g = scenario({
       seats: [
         {
           ...valda,
-          hand: ["thunder quake|3", "thunder quake|3", "thunder quake|3"],
-          arsenal: ["aftershock|3"],
+          hand: ["thunder quake|3", "thunder quake|3", "thunder quake|3", "aftershock|3"],
           equipment: { arms: "gauntlet of boulderhold|0" },
         },
         { ...valda, hand: [] },
@@ -315,11 +314,25 @@ describe("MPG — import and Guardian pressure", () => {
     });
 
     g.activate("gauntlet of boulderhold|0", { pitch: ["thunder quake|3"] })
-      .play("aftershock|3", {
-        fromArsenal: true,
-        pitch: ["thunder quake|3", "thunder quake|3"],
-      })
+      .play("aftershock|3", { pitch: ["thunder quake|3", "thunder quake|3"] })
       .expectAttackValue(8);
+  });
+
+  it("Craterhoof ignores a Guardian attack played from hand", () => {
+    const g = scenario({
+      seats: [
+        {
+          ...valda,
+          hand: ["thunder quake|3", "thunder quake|3", "thunder quake|3", "aftershock|3"],
+          equipment: { arms: "craterhoof|0" },
+        },
+        { hero: "dorinthea", hand: ["raging onslaught|1", "raging onslaught|2"] },
+      ],
+    });
+
+    g.activate("craterhoof|0", { pitch: ["thunder quake|3"] })
+      .play("aftershock|3", { pitch: ["thunder quake|3", "thunder quake|3"] })
+      .blockWith("raging onslaught|1", "raging onslaught|2");
   });
 
   it("Promising Terrain increases Richter Scale's token batch once", () => {

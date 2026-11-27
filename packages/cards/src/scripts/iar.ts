@@ -494,11 +494,11 @@ function shadowbeast(payoff: ShadowbeastPayoff): CardScript {
     onAttackDeclared(ctx) {
       const top = ctx.player(ctx.seat).deck[0];
       if (top) ctx.banish(top.instanceId);
-      if (
-        payoff === "power" &&
-        ctx.getFlag("player", "banishedSixPlusThisTurn") === true
-      ) ctx.addCardTempPower(ctx.self.instanceId, 2);
     },
+    ...(payoff === "power" ? {
+      modifyAttack: (ctx: ScriptCtx) =>
+        ctx.getFlag("player", "banishedSixPlusThisTurn") === true ? 2 : 0,
+    } : {}),
     ...(payoff === "go-again" ? {
       hasConditionalGoAgain: (ctx: ScriptCtx) =>
         ctx.getFlag("player", "banishedSixPlusThisTurn") === true,

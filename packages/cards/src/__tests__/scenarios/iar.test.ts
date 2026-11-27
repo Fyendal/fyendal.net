@@ -3040,6 +3040,32 @@ describe("September 3 IAR spoilers", () => {
       .expectInZone(0, "hex gauntlet|0", "banish");
   });
 
+  it("Feasting Shadowbeast gets +2 power when a six-power banish happens after its trigger misses", () => {
+    const g = scenario({ seats: [
+      {
+        hero: "rhinar",
+        hand: ["feasting shadowbeast|1"],
+        deck: ["snatch|1"],
+        resources: 2,
+        equipment: {
+          ...NO_EQUIPMENT,
+          arms: "hex gauntlet|0",
+          legs: "hooves of the shadowbeast|0",
+        },
+      },
+      { hero: "dorinthea", life: 20, equipment: NO_EQUIPMENT },
+    ] });
+
+    g.play("feasting shadowbeast|1")
+      .expectAttackValue(6)
+      .blockWith()
+      .activate("hex gauntlet|0")
+      .chooseOption("yes")
+      .chooseCard("hex gauntlet|0")
+      .settle()
+      .expectLife(1, 12);
+  });
+
   it("Blasmophet's Boon counts as six power when banished while controlling Blasmophet", () => {
     const g = scenario({ seats: [
       {

@@ -161,6 +161,21 @@ describe("MON — Light Illusionist", () => {
       .expectLife(1, 19);
   });
 
+  it("Merciful Retribution triggers on its own destruction and goes into the soul", () => {
+    const s = scenario({
+      seats: [
+        { hero: "rhinar", life: 20, hand: ["snatch|1"] },
+        prismSeat({ board: ["merciful retribution|2"] }),
+      ],
+    });
+
+    s.play("snatch|1", { targetAlly: "merciful retribution|2", settle: false })
+      .passUntilLayer("Deal 1 arcane damage to target hero")
+      .declareTarget(0)
+      .expectInZone(1, "merciful retribution|2", "soul")
+      .expectLife(0, 19);
+  });
+
   it("Parable of Humility lowers defending attack power without lowering defense", () => {
     const s = scenario({
       seats: [

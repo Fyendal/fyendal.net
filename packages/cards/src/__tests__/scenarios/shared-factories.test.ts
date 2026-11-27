@@ -31,7 +31,6 @@ import {
   splitScript,
   suspenseAura,
   withFusion,
-  wizardActionAsInstant,
 } from "../../scripts/shared-helpers.js";
 import { SILVER } from "../../scripts/tokens.js";
 import { fakeCtx, fakePlayer, type FakeCard } from "../fakeCtx.js";
@@ -505,22 +504,6 @@ describe("hero ability gates", () => {
     expect(optOnChoose(ctx, "opt:2:7,8", "pass", () => void done++)).toBe(true);
     expect(done).toBe(1);
     expect(called("putOnDeckTop")).toEqual([]);
-  });
-
-  it("Iyslander's blue arsenal instants need her abilities intact", () => {
-    const self = { instanceId: 7, cardId: "BLUE", cardTypes: ["action"] };
-    const iyslander = (disabled: boolean) => fakeCtx({
-      self,
-      players: [fakePlayer(0, { heroCardId: "IYS", arsenal: [self] }), fakePlayer(1)],
-      cardData: { IYS: { name: "Iyslander" }, BLUE: { name: "Blue", pitch: 3 } },
-      heroAbilitiesDisabled: disabled,
-    });
-    const opposingTurn = (ctx: ScriptCtx) => {
-      (ctx.state as { activePlayer: number }).activePlayer = 1;
-      return ctx;
-    };
-    expect(wizardActionAsInstant(opposingTurn(iyslander(false).ctx))).toBe(true);
-    expect(wizardActionAsInstant(opposingTurn(iyslander(true).ctx))).toBe(false);
   });
 });
 

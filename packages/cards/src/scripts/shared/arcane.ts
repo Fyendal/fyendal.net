@@ -102,20 +102,10 @@ export function ampNextArcane(ctx: ScriptCtx, n: number): void {
   );
 }
 
-/** Zone membership is checked directly because private arsenal cards are still face down while legality is built. */
 export function wizardActionAsInstant(ctx: ScriptCtx): boolean {
   if (ctx.getFlag("player", `asInstant:${ctx.self.instanceId}`) === true) return true;
   const nonAttackAction = isNonAttackAction(ctx, ctx.self);
   if (!nonAttackAction) return false;
-  const player = ctx.state.players[ctx.seat]!;
-  if (
-    ctx.cardData(player.heroCardId).name === "Iyslander" &&
-    !ctx.heroAbilitiesDisabled(ctx.seat) &&
-    ctx.state.activePlayer !== ctx.seat &&
-    ctx.cardColor(ctx.self) === 3 &&
-    player.arsenal.some((card) => card.instanceId === ctx.self.instanceId)
-  )
-    return true;
   const wizardNonAttack = hasCardSubtype(ctx, ctx.self, "wizard");
   if (!wizardNonAttack) return false;
   if (ctx.getFlag("player", "nextWizardNonAttackAsInstant") === true) return true;

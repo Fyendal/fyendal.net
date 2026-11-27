@@ -64,21 +64,21 @@ function canEquip(ctx: ScriptCtx, card: DeepReadonly<CardInstance>): boolean {
   return occupiedHands + requiredHands <= 2;
 }
 
-function guardianArsenalBuff(attack = 0, dominate = false): CardScript {
+function guardianAttackBuff(fromArsenal: boolean, attack = 0, dominate = false): CardScript {
   return {
     activated: {
       cost: 3,
       destroySelfCost: true,
       isAttack: false,
       goAgain: true,
-      label: `Next Guardian attack from arsenal${attack ? ` +${attack}{p}` : " gets dominate"}`,
+      label: `Next Guardian attack${fromArsenal ? " from arsenal" : ""}${attack ? ` +${attack}{p}` : " gets dominate"}`,
       onActivate(ctx) {
         buffNextAttack(ctx, {
           ...(attack ? { attack } : {}),
           ...(dominate ? { dominate: true } : {}),
           appliesTo: "attack-action",
           appliesToClass: "guardian",
-          appliesToFromArsenal: true,
+          ...(fromArsenal ? { appliesToFromArsenal: true } : {}),
         });
       },
     },
@@ -578,8 +578,8 @@ export const mpg: Record<string, CardScript> = {
       },
     },
   },
-  "gauntlet of boulderhold|0": guardianArsenalBuff(2),
-  "craterhoof|0": guardianArsenalBuff(0, true),
+  "gauntlet of boulderhold|0": guardianAttackBuff(false, 2),
+  "craterhoof|0": guardianAttackBuff(true, 0, true),
   "hoarding of denial|0": {
     modifyDefense(ctx) {
       const defenders = ctx.state.chain.flatMap((link) => [...link.defendingCards, ...link.defendingEquipment]);

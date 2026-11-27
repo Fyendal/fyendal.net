@@ -112,6 +112,32 @@ describe("MPW — import and Warrior mastery", () => {
       .settle();
   });
 
+  it("Engage Steel's Warrior-defender rider applies only to the sword attack it armed", () => {
+    const g = scenario({
+      seats: [
+        {
+          hero: "dorinthea",
+          weapons: ["dawnblade|0"],
+          equipment: NO_EQUIPMENT,
+          resources: 4,
+          hand: ["engage steel|1", "twinning blade|2"],
+          board: ["blade dance|0"],
+        },
+        hala({ hand: ["engage steel|3", "engage steel|3"] }),
+      ],
+    });
+
+    g.play("engage steel|1")
+      .activate("dawnblade|0")
+      .blockWith("engage steel|3")
+      .react("twinning blade|2")
+      .expectFinalAttack(7)
+      .activate("dawnblade|0")
+      .blockWith("engage steel|3")
+      .settle()
+      .expectFinalAttack(3);
+  });
+
   it("Longsword Leggings consumes an action point when it creates a token", () => {
     const g = scenario({
       seats: [

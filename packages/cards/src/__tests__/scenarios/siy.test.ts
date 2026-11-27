@@ -76,6 +76,41 @@ describe("SIY — Iyslander and Frostbite", () => {
     s.expectLife(1, 19).blockWith().settle();
   });
 
+  it("plays a generic blue non-attack action from arsenal during the opponent's turn", () => {
+    const s = scenario({
+      active: 1,
+      seats: [
+        iyslander({ arsenal: ["timesnap potion|3"] }),
+        { hero: "dorinthea", hand: ["wounded bull|1", BLUE] },
+      ],
+    });
+
+    s.play("wounded bull|1", { pitch: [BLUE], settle: false });
+    s.passPriority();
+    s.react("timesnap potion|3", { settle: false });
+    s.passPriority().passPriority();
+    s.expectInZone(0, "timesnap potion|3", "board");
+  });
+
+  it("does not offer a blue attack action from arsenal during the opponent's turn", () => {
+    const s = scenario({
+      active: 1,
+      seats: [
+        iyslander({ arsenal: [BLUE] }),
+        { hero: "dorinthea", hand: ["wounded bull|1", BLUE] },
+      ],
+    });
+
+    s.play("wounded bull|1", { pitch: [BLUE], settle: false });
+    if (s.state.priorityPlayer === 1) s.passPriority();
+    const attack = s.state.players[0]!.arsenal[0]!.instanceId;
+    expect(
+      legalIntents(s.state, 0).some(
+        (intent) => intent.kind === "play-from-arsenal" && intent.instanceId === attack,
+      ),
+    ).toBe(false);
+  });
+
   it("cannot play a blue action from arsenal on the opponent's turn while her abilities are disabled", () => {
     const s = scenario({
       active: 1,

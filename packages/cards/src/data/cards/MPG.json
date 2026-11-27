@@ -111,7 +111,7 @@
   "id": "MPG007",
   "name": "Gauntlet of Boulderhold",
   "types": ["equipment"],
-  "text": "Action - {r}{r}{r}, destroy this: The next Guardian attack action card you play from arsenal this turn gets +2{p}. Go again\nBattleworn",
+  "text": "Action - {r}{r}{r}, destroy this: The next Guardian attack action card you play this turn gets +2{p}. Go again\nBattleworn",
   "defense": 1,
   "classes": [
    "guardian"

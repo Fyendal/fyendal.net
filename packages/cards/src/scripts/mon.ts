@@ -61,6 +61,27 @@ function lessLifePlayTrigger(effect: { attack?: number; keyword?: string }): Car
   };
 }
 
+// Its own destruction triggers it too, looking back to when it was an aura.
+function mercifulRetributionTrigger(self: boolean): NonNullable<CardScript["triggers"]>[number] {
+  return {
+    event: "card-destroyed",
+    ...(self ? { sourceZone: "self" as const } : {}),
+    label: "Deal 1 arcane damage to target hero",
+    labelMessage: decisionMessage("card.trigger.common.arcane.target", { amount: 1 }),
+    condition: (ctx, destroyed) =>
+      !!destroyed &&
+      (destroyed.instanceId === ctx.self.instanceId) === self &&
+      (isAura(ctx, destroyed) || isAttackAction(ctx, destroyed)),
+    target: heroTarget(),
+    effect(ctx, destroyed) {
+      dealArcaneToTargetHero(ctx);
+      if (destroyed && !ctx.hasCardType(destroyed, "token") && isLight(ctx, destroyed)) {
+        ctx.putIntoSoul(destroyed.instanceId);
+      }
+    },
+  };
+}
+
 function invigoratingLight(): CardScript {
   return {
     triggers: [
@@ -742,25 +763,7 @@ export const mon: Record<string, CardScript> = mergeSetScripts("MON", monHighRar
     },
   },
   "merciful retribution|2": {
-    triggers: [
-      {
-        event: "card-destroyed",
-        label: "Deal 1 arcane damage to target hero",
-        labelMessage: decisionMessage("card.trigger.common.arcane.target", { amount: 1 }),
-        condition: (ctx, destroyed) =>
-          !!destroyed &&
-          destroyed.instanceId !== ctx.self.instanceId &&
-          (isAura(ctx, destroyed) || isAttackAction(ctx, destroyed)),
-        target: heroTarget(),
-        effect(ctx, destroyed) {
-          dealArcaneToTargetHero(ctx);
-          if (destroyed && !ctx.hasCardType(destroyed, "token") &&
-            isLight(ctx, destroyed)) {
-            ctx.putIntoSoul(destroyed.instanceId);
-          }
-        },
-      },
-    ],
+    triggers: [mercifulRetributionTrigger(false), mercifulRetributionTrigger(true)],
   },
   "ode to wrath|2": {
     onFriendlyPlay(ctx, played) {

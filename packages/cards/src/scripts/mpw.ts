@@ -1,6 +1,7 @@
 import type { CardInstance, CardScript, DeepReadonly, ScriptCtx } from "@fyendal/engine";
 import {
   alternativeGold,
+  armedBySelf,
   attackAbility,
   buffNextAttack,
   cardNamed,
@@ -153,6 +154,24 @@ function onHitRemoveCounter(effect: (ctx: ScriptCtx, target: number) => void): C
 function oldeLeather(): CardScript {
   return {
     modifyDefense: (ctx) => (Number(ctx.getPlayerFlag(opponentSeat(ctx), "attacksDeclaredThisTurn")) >= 2 ? 2 : 0),
+  };
+}
+
+/** The Warrior-defender rider belongs to the armed sword attack only, not every attack this turn. */
+function engageSteel(attack: number): CardScript {
+  return {
+    onPlay(ctx) {
+      buffNextAttack(ctx, {
+        attack,
+        appliesToSubtype: "sword",
+        ...ongoingLabel("+1 power if defended by a Warrior card", "card.effect.mpw.engagesteel"),
+      });
+      ctx.addModifier({ scope: "until-end-of-turn" });
+    },
+    modifyAttack(ctx) {
+      if (!armedBySelf(ctx)) return 0;
+      return ctx.link?.defendingCards.some((card) => hasCardSubtype(ctx, card, "warrior")) ? 1 : 0;
+    },
   };
 }
 
@@ -745,45 +764,9 @@ export const mpw: Record<string, CardScript> = {
   "steel on steel|1": { modifyDefense: (ctx) => (isWeaponAttack(ctx) ? 1 : 0) },
   "steel on steel|2": { modifyDefense: (ctx) => (isWeaponAttack(ctx) ? 1 : 0) },
   "steel on steel|3": { modifyDefense: (ctx) => (isWeaponAttack(ctx) ? 1 : 0) },
-  "engage steel|1": {
-    onPlay(ctx) {
-      buffNextAttack(ctx, {
-        attack: 3,
-        appliesToSubtype: "sword",
-        ...ongoingLabel("+1 power if defended by a Warrior card", "card.effect.mpw.engagesteel"),
-      });
-      ctx.addModifier({ scope: "until-end-of-turn" });
-    },
-    modifyAttack(ctx) {
-      return ctx.link?.defendingCards.some((card) => hasCardSubtype(ctx, card, "warrior")) ? 1 : 0;
-    },
-  },
-  "engage steel|2": {
-    onPlay(ctx) {
-      buffNextAttack(ctx, {
-        attack: 2,
-        appliesToSubtype: "sword",
-        ...ongoingLabel("+1 power if defended by a Warrior card", "card.effect.mpw.engagesteel"),
-      });
-      ctx.addModifier({ scope: "until-end-of-turn" });
-    },
-    modifyAttack(ctx) {
-      return ctx.link?.defendingCards.some((card) => hasCardSubtype(ctx, card, "warrior")) ? 1 : 0;
-    },
-  },
-  "engage steel|3": {
-    onPlay(ctx) {
-      buffNextAttack(ctx, {
-        attack: 1,
-        appliesToSubtype: "sword",
-        ...ongoingLabel("+1 power if defended by a Warrior card", "card.effect.mpw.engagesteel"),
-      });
-      ctx.addModifier({ scope: "until-end-of-turn" });
-    },
-    modifyAttack(ctx) {
-      return ctx.link?.defendingCards.some((card) => hasCardSubtype(ctx, card, "warrior")) ? 1 : 0;
-    },
-  },
+  "engage steel|1": engageSteel(3),
+  "engage steel|2": engageSteel(2),
+  "engage steel|3": engageSteel(1),
   "gutshot|1": nextWager(3, "Winner creates Blade Dance", (ctx, winner) => {
     if (winner >= 0) ctx.heroCreatesTokens(winner, BLADE_DANCE);
   }),
