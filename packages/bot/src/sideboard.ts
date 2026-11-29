@@ -52,6 +52,7 @@ type CindraMatchup =
   | "stock";
 
 type BravoMatchup =
+  | "arcane"
   | "blaze"
   | "bravo"
   | "briar"
@@ -398,6 +399,9 @@ function bravoMatchupFor(
   if (name.includes("oldhim")) return "oldhim";
   if (name.includes("olympia")) return "olympia";
   if (name.includes("oscilio")) return "oscilio";
+  // Unlisted Wizards and Runeblades still need the anti-arcane package.
+  const classes = cards[opponent.heroId]?.classes?.map((value) => value.toLowerCase()) ?? [];
+  if (classes.includes("wizard") || classes.includes("runeblade")) return "arcane";
   return "default";
 }
 
@@ -437,7 +441,7 @@ export function bravoPresentationFor(
   let deck = [...registered.pool.deck];
   let additions: string[];
 
-  if (matchup === "blaze" || matchup === "iyslander" || matchup === "kano") {
+  if (matchup === "blaze" || matchup === "iyslander" || matchup === "kano" || matchup === "arcane") {
     deck = deck.filter((id) => id !== "SBR017");
     additions = [...BRAVO_ARCANE_POLARITY, ...BRAVO_OASIS, ...BRAVO_PUMMEL];
   } else if (matchup === "bravo") {
@@ -459,7 +463,7 @@ export function bravoPresentationFor(
   }
 
   const arcaneEquipment = matchup === "blaze" || matchup === "iyslander" ||
-    matchup === "kano" || matchup === "oscilio";
+    matchup === "kano" || matchup === "oscilio" || matchup === "arcane";
   const briarEquipment = matchup === "briar";
   return {
     weaponIds: ["SLY002", "SBR004"],
@@ -631,7 +635,9 @@ export function kayoPresentationFor(
   }
   const name = opponentHeroName(opponent, cards);
   const slow = /oldhim|dorinthea|enigma|nuu|terra|riptide/.test(name);
-  const wizard = /kano|blaze|iyslander/.test(name);
+  const classes = cards[opponent.heroId]?.classes?.map((value) => value.toLowerCase()) ?? [];
+  const wizard = classes.includes("wizard") || classes.includes("runeblade") ||
+    /kano|blaze|iyslander/.test(name);
   const dominate = /bravo|azalea|valda/.test(name);
   const omit = slow
     ? new Set(["clash of agility|1", "clash of might|1", "bear hug|1"])

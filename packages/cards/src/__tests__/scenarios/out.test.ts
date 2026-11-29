@@ -698,6 +698,25 @@ describe("OUT — registration and core mechanics", () => {
       .expectLife(1, 14);
   });
 
+  it.each([
+    [true, "graveyard"],
+    [false, "weapons"],
+  ] as const)("Melting Point destroys a 1-base-power 1H weapon on hit only with an aim counter (aim %s)", (aim, zone) => {
+    const s = scenario({
+      seats: [
+        { hero: "rhinar", resources: 3, hand: ["melting point|1"], arsenal: ["falcon wing|1"], weapons: ["death dealer|0"] },
+        { hero: "dorinthea", hand: [], weapons: ["kunai of retribution|0", "dawnblade|0"] },
+      ],
+    });
+    if (aim) s.state.players[0]!.arsenal[0]!.counters = { aim: 1 };
+    s.play("melting point|1").play("falcon wing|1", { fromArsenal: true }).blockWith().settle();
+    if (aim) {
+      expect(s.state.pendingDecision?.options).toHaveLength(1);
+      s.chooseCard("kunai of retribution|0");
+    }
+    s.expectInZone(1, "kunai of retribution|0", zone).expectInZone(1, "dawnblade|0", "weapons");
+  });
+
   it("Tarpit Trap suppresses the next attack-action hit without being spent by a miss", () => {
     const s = scenario({
       seats: [

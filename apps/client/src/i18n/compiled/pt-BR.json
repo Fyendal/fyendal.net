@@ -4987,6 +4987,12 @@
       "value": "sempre que uma dagger acertar, pode colocar uma carta da sua mão no fundo do seu deck para comprar uma carta"
     }
   ],
+  "card.effect.out.meltingpoint": [
+    {
+      "type": 0,
+      "value": "destrua uma arma 1H com 1 de poder base que o oponente controla"
+    }
+  ],
   "card.effect.out.premeditate": [
     {
       "type": 0,
@@ -13607,6 +13613,12 @@
     {
       "type": 0,
       "value": "Pagar 1 para arremessar uma dagger?"
+    }
+  ],
+  "card.out.meltingpoint.weapon.destroy": [
+    {
+      "type": 0,
+      "value": "Melting Point: escolha uma arma para destruir"
     }
   ],
   "card.out.revealed.banish": [

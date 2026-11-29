@@ -555,6 +555,80 @@ describe("Bravo policy", () => {
     },
   );
 
+  it("does not stack a second Oasis on an attack the first already covers", () => {
+    const state = createGame({
+      decklists: [bravoDeck(), decklists.dorinthea],
+      cards: cardData,
+      scripts,
+      seed: 9610,
+      startPlayer: 1,
+    });
+    replaceHand(state, 0, ["SLY019", "SBR032"]);
+    const view = projectStateFor(state, 0);
+    view.phase = "layer";
+    view.priorityPlayer = 0;
+    view.pendingDecision = { player: 0, kind: "priority-window", prompt: "Priority window" };
+    const [oasis, blue] = view.players[0].hand;
+    const attack: CardView = { instanceId: 96_101, cardId: "OMN219", owner: 1 };
+    view.chain = [{
+      attackingCard: attack,
+      defendingCards: [],
+      attackValue: 4,
+      defenseValue: 0,
+      damage: 4,
+      resolved: false,
+      onStack: true,
+      reactions: [],
+    }];
+    view.stack = [{ card: attack, seat: 1, label: "Conflicting Thoughts", optional: false }];
+    const legal: GameIntent[] = [
+      { kind: "pass" },
+      { kind: "play-card", instanceId: oasis!.instanceId, pitchInstanceIds: [blue!.instanceId] },
+    ];
+    expect(chooseBravoIntent({ seat: 0, view, legal, cards: cardData })).toEqual(legal[1]);
+
+    view.stack = [
+      ...view.stack,
+      { card: { instanceId: 96_102, cardId: "SLY019", owner: 0 }, seat: 0, label: "Oasis Respite", optional: false },
+    ];
+    expect(chooseBravoIntent({ seat: 0, view, legal, cards: cardData })).toEqual({ kind: "pass" });
+  });
+
+  it("does not block an attack its established prevention already covers", () => {
+    const state = createGame({
+      decklists: [bravoDeck(), decklists.dorinthea],
+      cards: cardData,
+      scripts,
+      seed: 9611,
+      startPlayer: 1,
+    });
+    replaceHand(state, 0, ["SBR032", "SBR031"]);
+    const view = projectStateFor(state, 0);
+    const [quake, macho] = view.players[0].hand as [CardView, CardView];
+    view.phase = "defend";
+    view.priorityPlayer = 0;
+    view.pendingDecision = { player: 0, kind: "defend", prompt: "Choose defenders" };
+    view.chain = [{
+      attackingCard: { instanceId: 96_111, cardId: "OMN219", owner: 1 },
+      defendingCards: [],
+      attackValue: 7,
+      defenseValue: 0,
+      damage: 7,
+      resolved: false,
+      reactions: [],
+    }];
+    const legal: GameIntent[] = [
+      { kind: "defend", instanceIds: [] },
+      { kind: "defend", instanceIds: [quake.instanceId] },
+      { kind: "defend", instanceIds: [macho.instanceId] },
+      { kind: "defend", instanceIds: [quake.instanceId, macho.instanceId] },
+    ];
+    expect(chooseBravoIntent({ seat: 0, view, legal, cards: cardData })).not.toEqual(legal[0]);
+
+    view.chain[0]!.damageToPrevent = 8;
+    expect(chooseBravoIntent({ seat: 0, view, legal, cards: cardData })).toEqual(legal[0]);
+  });
+
   it("uses Pummel when +4 secures a crush hit", () => {
     const state = createGame({
       decklists: [bravoDeck(), decklists.dorinthea],

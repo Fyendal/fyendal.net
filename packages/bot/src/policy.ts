@@ -562,10 +562,15 @@ export function committedEffectAmount(
       ? total + ongoingAmount(effect)
       : total,
   0);
-  const stackCopies = input.view.stack.filter((layer) =>
+  return ongoing + stackedEffectAmount(input, functional, amountPerStack);
+}
+
+/** Copies of one functional effect still on the stack, before any resolve
+ * into the link's `damageToPrevent`. */
+export function stackedEffectAmount(input: BotPolicyInput, functional: string, amountPerStack: number): number {
+  return input.view.stack.filter((layer) =>
     layer.seat === input.seat && functionalKey(input.cards[layer.card?.cardId ?? ""]) === functional
-  ).length;
-  return ongoing + stackCopies * amountPerStack;
+  ).length * amountPerStack;
 }
 
 export function effectIsCommitted(input: BotPolicyInput, functional: string): boolean {
@@ -1805,13 +1810,15 @@ export function scoreDefenseIntentWithTrace(
   const threatenedCombat = Math.max(incoming, publicThreat + pump, 0);
   const directDamage = publicCombatThreat(input).directDamage;
   const survivableLife = directDamage >= me.life ? me.life : me.life - directDamage;
+  // Shields already established (resolved Oasis Respite, Cloud Cover, Ward) cut the hit before any block.
+  const established = link.damageUnpreventable ? 0 : Math.max(0, link.damageToPrevent ?? 0);
   const attackText = input.cards[link.attackingCard.cardId]?.text ?? "";
   const onHit = linkOnHit(input, link, me.arsenalCount > 0);
   // A landed hit also deals its immediate on-hit damage.
   const landedDamage = (combat: number) => combat > 0 ? combat + onHit.immediateDamage : 0;
   // Judged before the block's own power change, or a Piercing block would
   // manufacture a lethal attack and earn the survival bonus for weathering it.
-  const lethal = landedDamage(Math.max(0, link.damage, publicThreat)) >= survivableLife;
+  const lethal = landedDamage(Math.max(0, link.damage, publicThreat) - established) >= survivableLife;
   if (model.canUseDefender && chosen.some((card) => !model.canUseDefender!(card, input))) {
     return {
       score: -1_000_000,
@@ -1840,7 +1847,8 @@ export function scoreDefenseIntentWithTrace(
     };
   }
 
-  const incomingAfterPlannedPrevention = Math.max(0, incoming - plannedPrevention.amount);
+  const prevention = plannedPrevention.amount + established;
+  const incomingAfterPlannedPrevention = Math.max(0, incoming - prevention);
   const defense = chosen.reduce(
     (sum, card) => sum + defenderDefense(card, input),
     unityDefenseBonus(chosen, input),
@@ -1864,7 +1872,7 @@ export function scoreDefenseIntentWithTrace(
   // advantage are.
   const meaningfulOnHit = onHit.value >= SIGNIFICANT_ON_HIT_VALUE;
   const devastatingOnHit = onHit.handCardsLost > 0 || onHit.destroysOccupiedArsenal;
-  const stopsHit = incoming > 0 && (destroysAttack || defense + plannedPrevention.amount >= incoming);
+  const stopsHit = incoming > 0 && (destroysAttack || defense + prevention >= incoming);
   // A landed hand loss is priced through the response projection below, so
   // stopping the hit no longer earns its flat generic-card estimate.
   const modelledHandLoss = onHit.handLossSelector ? onHit.handLossValue : 0;
@@ -1892,7 +1900,7 @@ export function scoreDefenseIntentWithTrace(
   );
   const plannedSpentIds = new Set([...spentIds, ...plannedPrevention.consumedIds]);
   // Planned against public pumps, so a pumped hit still counts as landing.
-  const damageThroughBlock = destroysAttack ? 0 : Math.max(0, threatenedCombat - defense - plannedPrevention.amount);
+  const damageThroughBlock = destroysAttack ? 0 : Math.max(0, threatenedCombat - defense - prevention);
   const survives = destroysAttack ? survivableLife > 0 : landedDamage(damageThroughBlock) < survivableLife;
   const removesDefenderOnHit = !stopsHit && incoming > 0 && onHitRemovesDefender(link, attackText);
   const candidate: DefenseCandidateContext = {
@@ -2071,7 +2079,7 @@ export function scoreDefenseIntentWithTrace(
     (total, id) => total + (own.get(id) ? model.cardOpportunity(own.get(id)!, input) : 0),
     0,
   );
-  const unprevented = destroysAttack ? 0 : Math.max(0, incoming - defense - plannedPrevention.amount);
+  const unprevented = destroysAttack ? 0 : Math.max(0, incoming - defense - prevention);
   const lifeAfterDamage = me.life - unprevented;
   const strandsEndPhase = strandsLethalUpkeep(input, plannedSpentIds, lifeAfterDamage) || (heroLocked &&
     me.life - damageThroughBlock <= (model.endPhaseDrainWithoutHeroAbilities?.(landedInput) ?? 0));

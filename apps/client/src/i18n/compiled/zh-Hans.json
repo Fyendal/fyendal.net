@@ -4750,6 +4750,12 @@
       "value": "每当一把 dagger 命中时，可以将一张手牌置于你的牌库底，然后抽一张牌"
     }
   ],
+  "card.effect.out.meltingpoint": [
+    {
+      "type": 0,
+      "value": "摧毁其控制的一件基础力量为 1 的 1H 武器"
+    }
+  ],
   "card.effect.out.premeditate": [
     {
       "type": 0,
@@ -12402,6 +12408,12 @@
     {
       "type": 0,
       "value": "支付 1 点资源以投掷一把 dagger？"
+    }
+  ],
+  "card.out.meltingpoint.weapon.destroy": [
+    {
+      "type": 0,
+      "value": "Melting Point：选择一件要摧毁的武器"
     }
   ],
   "card.out.revealed.banish": [

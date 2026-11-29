@@ -6,6 +6,7 @@ import { arsenalValuer, defenseReactionWorthSpending, handResponse, opportunityV
 import {
   chooseScoredIntent,
   committedEffectAmount,
+  stackedEffectAmount,
   enforceSpectraPolicy,
   functionalKey as key,
   incomingAttackDamage,
@@ -396,12 +397,14 @@ function scoreDefend(intent: Extract<GameIntent, { kind: "defend" }>, input: Bot
         threatened < me.life || reactionPlan.amount < minimumToSurvive
       );
       const covered = threatened >= me.life ? threatened : incoming;
-      const uncovered = Math.max(0, covered - reactionPlan.amount - committed);
+      // Resolved copies already sit in damageToPrevent; only stacked ones are added here.
+      const pending = stackedEffectAmount(policyInput, "cloud cover|1", 3);
+      const uncovered = Math.max(0, covered - reactionPlan.amount - pending - (link.damageToPrevent ?? 0));
       const copies = planCloudCover
         ? Math.min(available.length, Math.ceil(uncovered / 3))
         : 0;
       return {
-        amount: reactionPlan.amount + committed + copies * 3,
+        amount: reactionPlan.amount + pending + copies * 3,
         consumedIds: [...reactionPlan.consumedIds, ...available.slice(0, copies)],
         resourceCost: reactionPlan.resourceCost,
         reactionIds: reactionPlan.reactionIds,

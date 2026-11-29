@@ -396,8 +396,48 @@ function scoreChoice(intent: Extract<GameIntent, { kind: "choose" }>, input: Bot
   return card ? 20 - cardOpportunity(card, input) : 1;
 }
 
+/** Paid go again on Path of Same Ends is worth the line the action point
+ * opens, once its attack trigger has failed to grant it. */
+function pathGoAgainValue(intent: GameIntent, input: BotPolicyInput): number {
+  const link = currentLink(input);
+  if (!link || link.onStack || link.attackingCard.owner !== input.seat || !canGainGoAgain(link)) return -10;
+  const source = link.attackingCard.instanceId;
+  if (input.view.stack.some((layer) => layer.seat === input.seat && layer.card?.instanceId === source)) return -10;
+  const me = input.view.players[input.seat];
+  const spent = new Set(pitchIds(intent));
+  const pitched = [...me.hand, ...me.arsenal]
+    .filter((card) => spent.has(card.instanceId))
+    .reduce((total, card) => total + (input.cards[card.cardId]?.pitch ?? 0), 0);
+  const kept = (cards: readonly CardView[]) => cards.filter((card) => !spent.has(card.instanceId));
+  const after: BotPolicyInput = {
+    ...input,
+    view: {
+      ...input.view,
+      players: input.view.players.map((player, seat) =>
+        seat === input.seat
+          ? {
+            ...player,
+            hand: kept(player.hand),
+            arsenal: kept(player.arsenal),
+            resources: player.resources + pitched - 1,
+            actionPoints: player.actionPoints + 1,
+          }
+          : player
+      ) as BotPolicyInput["view"]["players"],
+    },
+  };
+  return handDamage([...kept(me.hand), ...kept(me.arsenal)], after, auroraSolverRules);
+}
+
+/** Our attacking card, whose own instant ability `ownCards` does not cover. */
+function attackingSource(intent: GameIntent, input: BotPolicyInput): CardView | undefined {
+  if (intent.kind !== "activate-ability") return undefined;
+  const attacker = currentLink(input)?.attackingCard;
+  return attacker?.owner === input.seat && attacker.instanceId === intent.sourceInstanceId ? attacker : undefined;
+}
+
 function scorePlay(intent: GameIntent, input: BotPolicyInput, own: ReadonlyMap<number, CardView>): number {
-  const card = intentCard(intent, own);
+  const card = intentCard(intent, own) ?? attackingSource(intent, input);
   const data = card ? input.cards[card.cardId] : undefined;
   if (!card || !data) return -20;
   const functional = key(data);
@@ -427,8 +467,7 @@ function scorePlay(intent: GameIntent, input: BotPolicyInput, own: ReadonlyMap<n
     } else if (functional === "snapdragon scalers|0") {
       score = snapdragonWorthUsing(input) ? 20 : -100;
     } else if (functional === "path of same ends|1") {
-      const link = currentLink(input);
-      score = link && link.attackingCard.owner === input.seat && link.goAgain !== true ? 15 : -10;
+      score = pathGoAgainValue(intent, input);
     } else {
       score = 4;
     }

@@ -8,6 +8,7 @@ import {
   decisionPrompt,
   faceUpGraveyard,
   hasCardSubtype,
+  hitHookLabel,
   isArrow,
   isAttackAction,
   isDagger,
@@ -29,6 +30,11 @@ function dagger(extra: CardScript = {}): CardScript {
       extra.onAttackDeclared?.(ctx);
     },
   };
+}
+function meltingPointWeapons(ctx: ScriptCtx): DeepReadonly<CardInstance>[] {
+  return ctx
+    .player(opponentSeat(ctx))
+    .weapons.filter((card) => hasCardSubtype(ctx, card, "1h") && ctx.basePower(card) === 1);
 }
 function arsenalFromHand(ctx: ScriptCtx, hook: string, filter = (_card: DeepReadonly<CardInstance>) => true): void {
   const cards = ctx.player(ctx.seat).hand.filter(filter);
@@ -592,7 +598,31 @@ export const outHighRarity: Record<string, CardScript> = {
   },
   "melting point|1": {
     onPlay(ctx) {
-      buffNextAttack(ctx, { attack: 4, appliesToSubtype: "arrow" });
+      buffNextAttack(ctx, {
+        attack: 4,
+        appliesToSubtype: "arrow",
+        onHitScriptHook: {
+          hook: "melting-point-hit",
+          ...hitHookLabel("destroy a 1H weapon they control with 1 base power", "card.effect.out.meltingpoint"),
+          heroOnly: true,
+          requiresAttackCounter: "aim",
+        },
+      });
+    },
+    onGrantedHit(ctx, hook) {
+      if (hook !== "melting-point-hit") return;
+      const weapons = meltingPointWeapons(ctx);
+      if (weapons.length)
+        ctx.requestCardChoice(
+          "melting-point-weapon",
+          decisionPrompt("Melting Point: choose a weapon to destroy", "card.out.meltingpoint.weapon.destroy"),
+          weapons.map((card) => card.instanceId),
+        );
+    },
+    onChoose(ctx, hook, option) {
+      if (hook !== "melting-point-weapon") return;
+      const weapon = meltingPointWeapons(ctx).find((card) => card.instanceId === Number(option));
+      if (weapon) ctx.destroyPermanent(weapon.instanceId);
     },
   },
   "flick knives|0": {

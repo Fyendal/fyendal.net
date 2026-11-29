@@ -4917,6 +4917,12 @@
       "value": "cada vez que una dagger impacte, puedes poner una carta de tu mano en la parte inferior de tu mazo para robar una carta"
     }
   ],
+  "card.effect.out.meltingpoint": [
+    {
+      "type": 0,
+      "value": "destruye un arma 1H que controle con 1 de poder base"
+    }
+  ],
   "card.effect.out.premeditate": [
     {
       "type": 0,
@@ -13240,6 +13246,12 @@
     {
       "type": 0,
       "value": "¿Pagar 1 para lanzar una dagger?"
+    }
+  ],
+  "card.out.meltingpoint.weapon.destroy": [
+    {
+      "type": 0,
+      "value": "Melting Point: elige un arma para destruir"
     }
   ],
   "card.out.revealed.banish": [

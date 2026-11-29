@@ -512,4 +512,33 @@ describe("Aurora policy", () => {
     expect(decide({ kind: "choose-target", prompt: "Choose a mode", options: ["draw", "+2", "go again"] }, [], ["WTR159"]))
       .toEqual({ kind: "choose", optionId: "+2" });
   });
+
+  it("pays for Path of Same Ends' go again once Arcane Barrier stops its ping", () => {
+    // Bug 629D8A: it passed every window and held Second Strike, Current Funnel and Fry.
+    let state = newGame(4255, 0);
+    delete state.players[0]!.equipment.legs;
+    state.players[1]!.equipment.legs = { instanceId: state.nextInstanceId++, cardId: "AZS006", owner: 1 };
+    replaceHand(state, 0, ["GEM155", "ROS101", "ROS074", "LGS368"]);
+    const path = state.players[0]!.hand[0]!.instanceId;
+    const activations: boolean[] = [];
+    const played: string[] = [];
+    for (let step = 0; step < 80 && state.turn === 2 && state.winner === null; step++) {
+      const seat = actor(state);
+      const barrier = seat === 1 && legalIntents(state, 1).find((intent) =>
+        intent.kind === "choose" && intent.optionId === "pay 1"
+      );
+      const intent = seat === 0 ? choose(state, 0) : barrier || passive(state, 1);
+      if (seat === 0 && intent.kind === "activate-ability" && intent.sourceInstanceId === path) {
+        activations.push(projectStateFor(state, 0).chain.at(-1)?.onStack === true);
+      }
+      if (seat === 0 && intent.kind === "play-card") {
+        const card = state.players[0]!.hand.find((candidate) => candidate.instanceId === intent.instanceId);
+        if (card) played.push(card.cardId);
+      }
+      state = apply(state, seat, intent);
+    }
+    // Once, after the ping resolved, not again while its own activation is on the stack.
+    expect(activations).toEqual([false]);
+    expect(played.length).toBeGreaterThanOrEqual(2);
+  });
 });

@@ -122,6 +122,14 @@ describe("Dorinthea policy", () => {
     expect(played).toEqual(["Felling Swing", "Decimator Great Axe"]);
   });
 
+  it("skips an opening Felling Swing whose Axe swing would empty the hand kept for arsenal", () => {
+    const { played } = playUntil(
+      game([["Felling Swing", 1], ["Hit and Run", 3], ["Ironsong Response", 1], ["Steelblade Shunt", 2]], 1),
+      (state) => state.chain.length > 0,
+    );
+    expect(played).toEqual(["Decimator Great Axe"]);
+  });
+
   it("swings the Axe ahead of an attack action card", () => {
     const state = game([["Chest Puff", 1], ["Raging Onslaught", 3], ["Sirens of Safe Harbor", 3]]);
     expect(cardName(chooseDorintheaIntent(input(state)), state)).toBe("Decimator Great Axe");

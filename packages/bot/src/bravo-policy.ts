@@ -2,6 +2,7 @@ import type { CardData, CardView, GameIntent } from "@fyendal/shared";
 import {
   chooseScoredIntent,
   committedEffectAmount,
+  stackedEffectAmount,
   currentAllyAttackIsAlreadyLethal,
   currentAttackIsOurs,
   currentLink,
@@ -136,9 +137,11 @@ function committedOasisPrevention(input: BotPolicyInput): number {
 }
 
 export function damageWorthOasis(input: BotPolicyInput): number {
+  // Resolved copies already sit in damageToPrevent; copies still on the stack do not.
+  const stackedOasis = stackedEffectAmount(input, "oasis respite|1", 4);
   const attack = Math.max(
     0,
-    preventableAttackDamage(input) - (currentLink(input)?.damageToPrevent ?? 0),
+    preventableAttackDamage(input) - (currentLink(input)?.damageToPrevent ?? 0) - stackedOasis,
   );
   const effect = opponentDamageEffectOnStack(input)
     ? Math.max(0, (visibleOpponentDamageAmount(input) ?? 0) - committedOasisPrevention(input))

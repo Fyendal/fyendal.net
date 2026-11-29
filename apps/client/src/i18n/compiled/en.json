@@ -4939,6 +4939,12 @@
       "value": "whenever a dagger hits, may put a card from your hand on the bottom of your deck to draw a card"
     }
   ],
+  "card.effect.out.meltingpoint": [
+    {
+      "type": 0,
+      "value": "destroy a 1H weapon they control with 1 base power"
+    }
+  ],
   "card.effect.out.premeditate": [
     {
       "type": 0,
@@ -13240,6 +13246,12 @@
     {
       "type": 0,
       "value": "Pay 1 to hurl a dagger?"
+    }
+  ],
+  "card.out.meltingpoint.weapon.destroy": [
+    {
+      "type": 0,
+      "value": "Melting Point: choose a weapon to destroy"
     }
   ],
   "card.out.revealed.banish": [

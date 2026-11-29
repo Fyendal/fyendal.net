@@ -123,6 +123,15 @@ function canUseExtraActionPoint(input: BotPolicyInput, spent: ReadonlySet<number
     me.arsenal.some((card) => affordable(card, 0));
 }
 
+/** Pitch the swing cannot use: the opening-turn rule in `scorePlay` keeps one
+ * card for arsenal, so the cheapest card left after `spent` stays in hand. */
+function openingArsenalReserve(input: BotPolicyInput, spent: ReadonlySet<number>): number {
+  const me = input.view.players[input.seat];
+  if (!isOpeningTurn(input) || me.arsenal.length > 0) return 0;
+  const left = me.hand.filter((held) => !spent.has(held.instanceId));
+  return left.length ? Math.min(...left.map((held) => Number(input.cards[held.cardId]?.pitch ?? 0))) : 0;
+}
+
 function scoreSetup(
   intent: GameIntent,
   card: CardView,
@@ -131,7 +140,8 @@ function scoreSetup(
   own: ReadonlyMap<number, CardView>,
 ): number {
   const cost = Math.max(0, data.cost ?? 0);
-  const afterSwing = continuationResources(intent, cost, input, own, [card.instanceId]) - weaponCost(input);
+  const reserve = openingArsenalReserve(input, new Set([card.instanceId, ...pitchIds(intent)]));
+  const afterSwing = continuationResources(intent, cost, input, own, [card.instanceId]) - weaponCost(input) - reserve;
   if (!weaponReady(input) || afterSwing < 0) return -100;
   if (named(data) === "felling swing" && !input.cards[weapon(input)!.cardId]?.subtypes?.includes("axe")) return -100;
   if (named(data) !== "hit and run") return 40 + printedPump(data);

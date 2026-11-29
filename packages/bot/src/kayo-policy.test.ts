@@ -63,6 +63,8 @@ describe("Kayo presentation", () => {
     expect(Object.values(wizard.equipment).map((id) => cardData[id!]?.name)).toEqual([
       "Nullrune Hood", "Predatory Plating", "Skera Strapping", "Flat Trackers",
     ]);
+    const verdance = kayoPresentationFor({ heroId: "ROS014", weaponIds: [], equipment: {} });
+    expect(cardData[verdance.equipment.head!]?.name).toBe("Nullrune Hood");
     expect(cardData[kayoPresentationFor({ heroId: "SBR001", weaponIds: [], equipment: {} }).equipment.legs!]?.name)
       .toBe("Unflinching Foothold");
   });

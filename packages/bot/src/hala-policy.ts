@@ -11,6 +11,7 @@ import {
   allyLethalThreshold,
   chooseScoredIntent,
   committedEffectAmount,
+  stackedEffectAmount,
   currentLink,
   defendersAttackChange,
   defenderDefense,
@@ -1591,11 +1592,12 @@ function scoreDefend(
       const incoming = incomingAttackDamage(policyInput);
       const threatened = threatenedAttackDamage(policyInput);
       const covered = threatened >= me.life ? threatened : incoming;
-      const committed = toeTheLinePreventionCommitted(policyInput);
-      const uncovered = Math.max(0, covered - reactionPlan.amount - committed);
+      // Resolved copies already sit in damageToPrevent; only stacked ones are added here.
+      const pending = stackedEffectAmount(policyInput, "toe the line|1", 2);
+      const uncovered = Math.max(0, covered - reactionPlan.amount - pending - (link.damageToPrevent ?? 0));
       const copies = Math.min(availableToeIds.length, Math.ceil(uncovered / 2));
       return {
-        amount: reactionPlan.amount + committed + copies * 2,
+        amount: reactionPlan.amount + pending + copies * 2,
         consumedIds: [...reactionPlan.consumedIds, ...availableToeIds.slice(0, copies)],
         resourceCost: reactionPlan.resourceCost,
         reactionIds: reactionPlan.reactionIds,
