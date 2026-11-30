@@ -16,27 +16,24 @@ const SILVER_AGE_BANNED_NAMES = [
   "Ball Lightning",
   "Beaten Trackers",
   "Belittle",
-  "Bonds of Ancestry",
+  "Bittering Thorns",
   "Bracers of Belief",
   "Count Your Blessings",
+  "Decimator Great Axe",
   "Deadwood Dirge",
   "Drone of Brutality",
   "Ebon Fold",
-  "Electromagnetic Somersault",
-  "Emeritus Scolding",
   "Fate Foreseen",
   "Fiddler's Green",
   "Flic Flak",
+  "Flying Kick",
   "Goliath Gauntlet",
   "Harmonized Kodachi",
   "Heartened Cross Strap",
-  "Honing Hood",
   "Lightning Press",
+  "Mask of Many Faces",
   "Mask of Three Tails",
-  "Nimby",
   "Old Knocker",
-  "Plunder Run",
-  "Pulping",
   "Ragamuffin's Hat",
   "Reality Refractor",
   "Reaping Blade",
@@ -87,6 +84,14 @@ const cards: Record<string, CardData> = {
   CHANNEL_LIGHTNING_VALLEY: card("CHANNEL_LIGHTNING_VALLEY", "Channel Lightning Valley"),
   PHANTOM_TIDEMAW: card("PHANTOM_TIDEMAW", "Phantom Tidemaw"),
   REAPING_BLADE: card("REAPING_BLADE", "Reaping Blade", "weapon"),
+  DECIMATOR: card("DECIMATOR", "Decimator Great Axe", "weapon"),
+  RIPPLE_AWAY: card("RIPPLE_AWAY", "Ripple Away", "action", 3),
+  PLUNDER_RED: card("PLUNDER_RED", "Plunder Run", "action", 1),
+  PLUNDER_YELLOW: card("PLUNDER_YELLOW", "Plunder Run", "action", 2),
+  PLUNDER_BLUE: card("PLUNDER_BLUE", "Plunder Run", "action", 3),
+  RUN_THROUGH_RED: card("RUN_THROUGH_RED", "Run Through", "action", 1),
+  RUN_THROUGH_YELLOW: card("RUN_THROUGH_YELLOW", "Run Through", "action", 2),
+  RUN_THROUGH_BLUE: card("RUN_THROUGH_BLUE", "Run Through", "action", 3),
   REMEMBRANCE: card("REMEMBRANCE", "Remembrance"),
   VOLZAR: card("VOLZAR", "Volzar, the Lightning Rod", "weapon"),
   ROOTBOUND_CARAPACE: card("ROOTBOUND_CARAPACE", "Rootbound Carapace", "defense-reaction", 1),
@@ -151,39 +156,36 @@ describe("Classic Constructed format legality", () => {
 
   it("rejects cards banned at every pitch", () => {
     const issues = formatLegalityIssues(cards, pool({
-      weaponIds: ["REAPING_BLADE", "VOLZAR"],
-      deck: ["ART", "CHANNEL_LIGHTNING_VALLEY", "PHANTOM_TIDEMAW", "REMEMBRANCE"],
+      weaponIds: ["DECIMATOR", "VOLZAR"],
+      deck: ["ART", "CHANNEL_LIGHTNING_VALLEY", "PHANTOM_TIDEMAW", "REMEMBRANCE", "RIPPLE_AWAY"],
     }), "cc");
     expect(issues.map((issue) => "cardName" in issue ? issue.cardName : issue.kind)).toEqual([
-      "Reaping Blade",
+      "Decimator Great Axe",
       "Volzar, the Lightning Rod",
       "Art of War",
       "Channel Lightning Valley",
       "Phantom Tidemaw",
       "Remembrance",
+      "Ripple Away",
     ]);
   });
 
   it("applies pitch-specific bans without banning legal colors", () => {
     expect(formatLegalityIssues(
       cards,
-      pool({ deck: ["BONDS_RED", "SOMERSAULT_BLUE"] }),
+      pool({ deck: ["SOMERSAULT_BLUE"] }),
       "cc",
     )).toEqual([]);
     const issues = formatLegalityIssues(
       cards,
-      pool({ deck: ["BONDS_YELLOW", "BONDS_BLUE", "SOMERSAULT_RED", "SOMERSAULT_YELLOW"] }),
+      pool({ deck: ["SOMERSAULT_RED", "SOMERSAULT_YELLOW"] }),
       "cc",
     );
     expect(issues.map((issue) => "cardId" in issue ? issue.cardId : issue.kind)).toEqual([
-      "BONDS_YELLOW",
-      "BONDS_BLUE",
       "SOMERSAULT_RED",
       "SOMERSAULT_YELLOW",
     ]);
     expect(issues.map((issue) => issue.message)).toEqual([
-      "Bonds of Ancestry (Yellow) is banned in Classic Constructed",
-      "Bonds of Ancestry (Blue) is banned in Classic Constructed",
       "Electromagnetic Somersault (Red) is banned in Classic Constructed",
       "Electromagnetic Somersault (Yellow) is banned in Classic Constructed",
     ]);
@@ -191,8 +193,17 @@ describe("Classic Constructed format legality", () => {
 
   it("allows cards removed from the Classic Constructed ban list", () => {
     expect(formatLegalityIssues(cards, pool({
-      weaponIds: ["SCEPTER_OF_PAIN"],
-      deck: ["ROOTBOUND_CARAPACE", "TALK_A_BIG_GAME"],
+      weaponIds: ["SCEPTER_OF_PAIN", "REAPING_BLADE"],
+      deck: [
+        "ROOTBOUND_CARAPACE",
+        "TALK_A_BIG_GAME",
+        "BONDS_RED",
+        "BONDS_YELLOW",
+        "BONDS_BLUE",
+        "PLUNDER_RED",
+        "PLUNDER_YELLOW",
+        "PLUNDER_BLUE",
+      ],
     }), "cc")).toEqual([]);
   });
 
@@ -245,7 +256,7 @@ describe("Silver Age format legality", () => {
     }
   });
 
-  it("rejects every card on the Silver Age banned list at every pitch", () => {
+  it("rejects every card banned at every pitch in Silver Age", () => {
     const deck = Object.keys(silverAgeBannedCards);
     const issues = formatLegalityIssues(cards, pool({ deck }), "silver-age");
     expect(issues.map((issue) => issue.kind)).toEqual(deck.map(() => "banned-card"));
@@ -253,6 +264,22 @@ describe("Silver Age format legality", () => {
     expect(issues.map((issue) => issue.message)).toEqual(
       SILVER_AGE_BANNED_NAMES.map((name) => `${name} is banned in Silver Age`),
     );
+  });
+
+  it("applies Silver Age pitch-specific bans without banning legal colors", () => {
+    const legal = ["BONDS_BLUE", "SOMERSAULT_BLUE", "PLUNDER_YELLOW", "RUN_THROUGH_RED"];
+    expect(formatLegalityIssues(cards, pool({ deck: legal }), "silver-age")).toEqual([]);
+    const issues = formatLegalityIssues(cards, pool({
+      deck: ["BONDS_RED", "BONDS_YELLOW", "PLUNDER_RED", "PLUNDER_BLUE", "RUN_THROUGH_YELLOW", "RUN_THROUGH_BLUE"],
+    }), "silver-age");
+    expect(issues.map((issue) => issue.message)).toEqual([
+      "Bonds of Ancestry (Red) is banned in Silver Age",
+      "Bonds of Ancestry (Yellow) is banned in Silver Age",
+      "Plunder Run (Red) is banned in Silver Age",
+      "Plunder Run (Blue) is banned in Silver Age",
+      "Run Through (Yellow) is banned in Silver Age",
+      "Run Through (Blue) is banned in Silver Age",
+    ]);
   });
 
   it("keeps the Silver Age-only list out of Classic Constructed", () => {
@@ -286,7 +313,7 @@ describe("Silver Age format legality", () => {
     expect(formatLegalityIssues(cards, pool({ deck: ["ART", "ART"], sideboard: ["ART"] }), "silver-age"))
       .toMatchObject([{ kind: "too-many-copies", cardName: "Art of War", count: 3, limit: 2 }]);
     expect(formatLegalityIssues(cards, overCopies, "cc", { cardPoolMode: "open" })).toEqual([]);
-    expect(formatLegalityIssues(cards, pool({ deck: ["BONDS_YELLOW", "BONDS_YELLOW", "BONDS_BLUE"] }), "silver-age")
+    expect(formatLegalityIssues(cards, pool({ deck: ["BONDS_BLUE", "BONDS_BLUE", "SOMERSAULT_BLUE"] }), "silver-age")
       .map((issue) => issue.kind)).not.toContain("too-many-copies");
   });
 

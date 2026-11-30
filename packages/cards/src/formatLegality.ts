@@ -13,7 +13,7 @@ export const FUTURE_SET_CODES: ReadonlySet<string> = new Set(["AMG", "OBK"]);
  * weekly by LSS, so this date must move whenever the lists below are refreshed.
  * https://fabtcg.com/rules-and-policy-center/card-legality-policy/
  */
-export const CLASSIC_CONSTRUCTED_LEGALITY_CHECKED_ON = "2026-10-26";
+export const CLASSIC_CONSTRUCTED_LEGALITY_CHECKED_ON = "2026-11-30";
 
 /**
  * Silver Age season snapshot beginning with the Usurp the Shadow Throne
@@ -21,7 +21,7 @@ export const CLASSIC_CONSTRUCTED_LEGALITY_CHECKED_ON = "2026-10-26";
  * the next standalone booster season begins.
  * https://fabtcg.com/rules-and-policy-center/card-legality-policy/
  */
-export const SILVER_AGE_LEGALITY_CHECKED_ON = "2026-10-26";
+export const SILVER_AGE_LEGALITY_CHECKED_ON = "2026-11-30";
 
 /** Lowercase Classic Constructed Living Legend hero names. */
 export const LIVING_LEGEND_HEROES: ReadonlySet<string> = new Set([
@@ -93,18 +93,16 @@ const CLASSIC_CONSTRUCTED_BANNED_CARD_NAMES = new Set([
   "bonds of agony",
   "cash in",
   "channel lightning valley",
-  "chart the high seas",
   "count your blessings",
   "crown of seeds",
+  "decimator great axe",
   "drone of brutality",
   "duskblade",
   "high octane",
   "orihon of mystic tenets",
   "phantom tidemaw",
-  "plume of evergrowth",
-  "plunder run",
-  "reaping blade",
   "remembrance",
+  "ripple away",
   "stubby hammerers",
   "tome of aetherwind",
   "tome of divinity",
@@ -112,13 +110,10 @@ const CLASSIC_CONSTRUCTED_BANNED_CARD_NAMES = new Set([
   "tome of firebrand",
   "traverse the universe",
   "volzar, the lightning rod",
-  "wrath of retribution",
   "zephyr needle",
 ]);
 
 const CLASSIC_CONSTRUCTED_BANNED_FUNCTIONAL_KEYS = new Set([
-  "bonds of ancestry|2",
-  "bonds of ancestry|3",
   "electromagnetic somersault|1",
   "electromagnetic somersault|2",
   "golden tipple|1",
@@ -132,34 +127,31 @@ const SILVER_AGE_BENCHED_HERO_NAMES = new Set([
   "oscilio",
 ]);
 
-/** Silver Age bans apply to every pitch of the named card. */
+/** Silver Age cards banned at every pitch. */
 const SILVER_AGE_BANNED_CARD_NAMES = new Set([
   "aether flare",
   "aether ironweave",
   "ball lightning",
   "beaten trackers",
   "belittle",
-  "bonds of ancestry",
+  "bittering thorns",
   "bracers of belief",
   "count your blessings",
   "deadwood dirge",
+  "decimator great axe",
   "drone of brutality",
   "ebon fold",
-  "electromagnetic somersault",
-  "emeritus scolding",
   "fate foreseen",
   "fiddler's green",
   "flic flak",
+  "flying kick",
   "goliath gauntlet",
   "harmonized kodachi",
   "heartened cross strap",
-  "honing hood",
   "lightning press",
+  "mask of many faces",
   "mask of three tails",
-  "nimby",
   "old knocker",
-  "plunder run",
-  "pulping",
   "ragamuffin's hat",
   "reality refractor",
   "reaping blade",
@@ -175,6 +167,40 @@ const SILVER_AGE_BANNED_CARD_NAMES = new Set([
   "waning moon",
   "zephyr needle",
 ]);
+
+const SILVER_AGE_BANNED_FUNCTIONAL_KEYS = new Set([
+  "bonds of ancestry|1",
+  "bonds of ancestry|2",
+  "electromagnetic somersault|1",
+  "electromagnetic somersault|2",
+  "emeritus scolding|1",
+  "emeritus scolding|3",
+  "nimby|1",
+  "nimby|2",
+  "plunder run|1",
+  "plunder run|3",
+  "run through|2",
+  "run through|3",
+  "sirens of safe harbor|2",
+  "sirens of safe harbor|3",
+]);
+
+const BAN_LISTS: Record<Format, {
+  formatName: string;
+  names: ReadonlySet<string>;
+  functionalKeys: ReadonlySet<string>;
+}> = {
+  cc: {
+    formatName: "Classic Constructed",
+    names: CLASSIC_CONSTRUCTED_BANNED_CARD_NAMES,
+    functionalKeys: CLASSIC_CONSTRUCTED_BANNED_FUNCTIONAL_KEYS,
+  },
+  "silver-age": {
+    formatName: "Silver Age",
+    names: SILVER_AGE_BANNED_CARD_NAMES,
+    functionalKeys: SILVER_AGE_BANNED_FUNCTIONAL_KEYS,
+  },
+};
 
 const PITCH_NAMES: Record<NonNullable<CardData["pitch"]>, string> = {
   1: "Red",
@@ -319,24 +345,16 @@ export function formatLegalityIssues(
       });
       continue;
     }
-    const bannedAtEveryPitch = CLASSIC_CONSTRUCTED_BANNED_CARD_NAMES.has(name);
-    const bannedAtThisPitch = CLASSIC_CONSTRUCTED_BANNED_FUNCTIONAL_KEYS.has(`${name}|${card.pitch ?? 0}`);
-    if (mode !== "open" && format === "cc" && (bannedAtEveryPitch || bannedAtThisPitch)) {
+    const banList = BAN_LISTS[format];
+    const bannedAtEveryPitch = banList.names.has(name);
+    const bannedAtThisPitch = banList.functionalKeys.has(`${name}|${card.pitch ?? 0}`);
+    if (mode !== "open" && (bannedAtEveryPitch || bannedAtThisPitch)) {
       const pitchLabel = !bannedAtEveryPitch && card.pitch ? ` (${PITCH_NAMES[card.pitch]})` : "";
       issues.push({
         kind: "banned-card",
         cardId: id,
         cardName: card.name,
-        message: `${card.name}${pitchLabel} is banned in Classic Constructed`,
-      });
-      continue;
-    }
-    if (mode !== "open" && format === "silver-age" && SILVER_AGE_BANNED_CARD_NAMES.has(name)) {
-      issues.push({
-        kind: "banned-card",
-        cardId: id,
-        cardName: card.name,
-        message: `${card.name} is banned in Silver Age`,
+        message: `${card.name}${pitchLabel} is banned in ${banList.formatName}`,
       });
       continue;
     }

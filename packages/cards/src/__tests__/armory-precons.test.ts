@@ -32,7 +32,7 @@ describe("Classic Constructed shared decks", () => {
       .filter((deck) => formatLegalityIssues(cardData, deck.pool, deck.format).length > 0);
     expect(hidden.map((deck) => deck.id)).toEqual([
       "precon-ako", "precon-aaz", "precon-aio", "precon-ast", "precon-aac", "bot-cindra-head-jabs",
-      "bot-starvo-boss",
+      "precon-hala-masterclass", "bot-jarl", "bot-starvo-boss",
     ]);
     expect(hidden.map((deck) => cardData[deck.pool.heroId]!.name)).toEqual([
       "Kayo, Armed and Dangerous",
@@ -41,6 +41,8 @@ describe("Classic Constructed shared decks", () => {
       "Aurora, Shooting Star",
       "Arakni, 5L!p3d 7hRu 7h3 cR4X",
       "Cindra, Dracai of Retribution",
+      "Hala, Bladesaint of the Vow",
+      "Jarl Vetreiði",
       "Bravo, Star of the Show",
     ]);
   });
@@ -178,7 +180,7 @@ describe("Classic Constructed shared decks", () => {
     expect(names.filter((name) => name === "Saving Grace")).toHaveLength(3);
   });
 
-  it("keeps the complete Aurora pool internal, legal and implemented", () => {
+  it("keeps the complete Aurora pool internal and implemented", () => {
     const aurora = precon("bot-aurora-tempest");
     expect(aurora).toMatchObject({ name: "Aurora, Legacy of Tempest", format: "cc", botOnly: true });
     expect(preconsForFormat("cc").map((deck) => deck.id)).not.toContain("bot-aurora-tempest");
@@ -199,7 +201,7 @@ describe("Classic Constructed shared decks", () => {
     expect(names.filter((name) => name === "Scar for a Scar")).toHaveLength(3);
   });
 
-  it("keeps the complete Fang pool internal, legal and implemented", () => {
+  it("keeps the complete Fang pool internal and implemented", () => {
     const fang = precon("bot-fang-dracai");
     expect(fang).toMatchObject({ name: "Fang, Dracai of Blades", format: "cc", botOnly: true });
     expect(preconsForFormat("cc").map((deck) => deck.id)).not.toContain("bot-fang-dracai");
@@ -239,7 +241,7 @@ describe("Classic Constructed shared decks", () => {
 });
 
 describe("Silver Age bot decks", () => {
-  it("keeps the complete SAGE Dorinthea pool internal, legal and implemented", () => {
+  it("keeps the complete SAGE Dorinthea pool internal and implemented", () => {
     const dorinthea = precon("bot-dorinthea-sage");
     expect(dorinthea).toMatchObject({ name: "SAGE Dorinthea", format: "silver-age", botOnly: true });
     expect(preconsForFormat("silver-age").map((deck) => deck.id)).not.toContain("bot-dorinthea-sage");
@@ -248,7 +250,11 @@ describe("Silver Age bot decks", () => {
     expect(pool.weaponIds.map((id) => cardData[id]?.name)).toEqual(["Decimator Great Axe"]);
     expect(pool.equipmentPool).toHaveLength(8);
     expect(pool.deck).toHaveLength(46);
-    expect(formatLegalityIssues(cardData, pool, "silver-age")).toEqual([]);
+    // Bot decks are checked in open mode; this pins the 2026-12-07 bans so a rebuild is deliberate.
+    expect(formatLegalityIssues(cardData, pool, "silver-age").map((issue) => issue.message)).toEqual([
+      "Decimator Great Axe is banned in Silver Age",
+      "Sirens of Safe Harbor (Blue) is banned in Silver Age",
+    ]);
     for (const id of [...pool.weaponIds, ...pool.equipmentPool, ...pool.deck]) {
       expect(cardData[id], id).toBeTruthy();
       expect(isImplemented(cardData[id]!), id).toBe(true);
@@ -256,7 +262,7 @@ describe("Silver Age bot decks", () => {
   });
 
 
-  it("keeps the complete SAGE Ira pool internal, legal and implemented", () => {
+  it("keeps the complete SAGE Ira pool internal and implemented", () => {
     const ira = precon("bot-ira-sage");
     expect(ira).toMatchObject({ name: "SAGE Ira", format: "silver-age", botOnly: true });
     expect(preconsForFormat("silver-age").map((deck) => deck.id)).not.toContain("bot-ira-sage");
@@ -265,7 +271,13 @@ describe("Silver Age bot decks", () => {
     expect(pool.weaponIds).toEqual(["ASR002"]);
     expect(pool.equipmentPool).toHaveLength(6);
     expect(pool.deck).toHaveLength(48);
-    expect(formatLegalityIssues(cardData, pool, "silver-age")).toEqual([]);
+    expect(formatLegalityIssues(cardData, pool, "silver-age").map((issue) => issue.message)).toEqual([
+      "Bittering Thorns is banned in Silver Age",
+      "Flying Kick is banned in Silver Age",
+      "Flying Kick is banned in Silver Age",
+      "Sirens of Safe Harbor (Yellow) is banned in Silver Age",
+      "Sirens of Safe Harbor (Blue) is banned in Silver Age",
+    ]);
     for (const id of [...pool.weaponIds, ...pool.equipmentPool, ...pool.deck]) {
       expect(cardData[id], id).toBeTruthy();
       expect(isImplemented(cardData[id]!), id).toBe(true);
