@@ -1392,6 +1392,33 @@ describe("ROS — Wizard and generic", () => {
       .chooseCard("mauvrion skies|1")
       .expectInZone(1, "mauvrion skies|1", "banish");
   });
+
+  it("Sigil of Temporal Manipulation lets a banished meld action side be played as an instant", () => {
+    const comet = "comet storm // shock|1";
+    const g = scenario({
+      seats: [
+        {
+          hero: "rhinar",
+          heroKey: "oscilio, scion of the third age|0",
+          weapons: [],
+          board: ["sigil of temporal manipulation|3"],
+          hand: [BLUE, BLUE],
+          deck: [BLUE, BLUE, comet, BLUE],
+        },
+        { hero: "dorinthea", hand: [] },
+      ],
+    });
+
+    g.endTurn().endTurn().expectInZone(0, comet, "banish");
+    const sides = legalIntents(g.state, 0)
+      .filter((intent) => intent.kind === "play-from-zone" && intent.asInstant === true)
+      .map((intent) => intent.kind === "play-from-zone" && intent.meldSide);
+    expect(new Set(sides)).toEqual(new Set(["left", "both"]));
+
+    g.play(comet, { fromZone: "banish", meldSide: "left", asInstant: true });
+    while (g.state.pendingDecision?.chooseHook) g.chooseOption("opposing hero");
+    g.expectAP(0, 1).expectLife(1, 15);
+  });
 });
 
 describe("ROS — delayed end-phase effects", () => {

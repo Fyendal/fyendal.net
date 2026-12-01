@@ -156,7 +156,8 @@ export function playCard(
     if (!controlsBow(state, player)) return "arrow cards can only be played while you control a bow";
   }
   const instantPermission = canPlayAsInstant(state, runtime, seat, card, undefined, from);
-  if (asInstant === true && (selectedMeldAction || (!hasType(data, "instant") && !instantPermission))) {
+  // instantPermission is side-aware once a meld side is announced.
+  if (asInstant === true && !instantPermission && (selectedMeldAction || !hasType(data, "instant"))) {
     return `${nameOf(state, card.cardId)} cannot be played as an instant`;
   }
   if (
@@ -171,11 +172,9 @@ export function playCard(
   // with old recordings by choosing the instant method only when the ordinary
   // action method is impossible because the player has no action point.
   const isInstant =
-    !selectedMeldAction && (
-      hasType(data, "instant") ||
-      asInstant === true ||
-      (asInstant === undefined && player.actionPoints < 1 && instantPermission)
-    );
+    (!selectedMeldAction && hasType(data, "instant")) ||
+    asInstant === true ||
+    (asInstant === undefined && player.actionPoints < 1 && instantPermission);
   if (!isInstant && player.actionPoints < 1) return "not enough action points"; // instants are free of AP
   if (attackActionPlayRestricted(state, runtime, player, card)) {
     return `${nameOf(state, card.cardId)} cannot be played during this action phase`;
@@ -426,11 +425,9 @@ export function finishPlayCard(
     scriptOf(state, card.cardId, card)?.meld !== undefined &&
     meldSideHasType(state, card, card.meldSide, "action");
   const isInstant =
-    !selectedMeldAction && (
-      hasType(data, "instant") ||
-      asInstant === true ||
-      (asInstant === undefined && player.actionPoints < 1 && instantPermission)
-    );
+    (!selectedMeldAction && hasType(data, "instant")) ||
+    asInstant === true ||
+    (asInstant === undefined && player.actionPoints < 1 && instantPermission);
   if (!isInstant) player.actionPoints -= 1;
   // A non-attack action can only be played after the resolved combat chain
   // closes. Process close-event effects first so permanents they create can

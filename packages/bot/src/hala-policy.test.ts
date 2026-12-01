@@ -2399,6 +2399,41 @@ describe("Hala policy", () => {
       .toBe("OMN238");
   });
 
+  it("holds Beckon Steel on a last swing that cannot reach three counters", () => {
+    let state = createGame({
+      decklists: [halaDeck(), decklists.dorinthea],
+      cards: cardData,
+      scripts,
+      seed: 9304,
+      startPlayer: 0,
+    });
+    state.turn = 2;
+    state.players[0]!.resources = 1;
+    state.players[0]!.weapons[0]!.counters = { power: 1 };
+    replaceHand(state, 0, ["OMN238", "PEN056"]);
+    const weaponId = state.players[0]!.weapons[0]!.instanceId;
+    const attack = legalIntents(state, 0).find((candidate) =>
+      candidate.kind === "activate-ability" && candidate.sourceInstanceId === weaponId &&
+      candidate.pitchInstanceIds.length === 0
+    );
+    if (!attack) throw new Error("weapon attack was not legal");
+    state = apply(state, 0, attack);
+    state = advanceUntil(state, (candidate) =>
+      candidate.pendingDecision?.kind === "attack-reaction" &&
+      candidate.pendingDecision.player === 0
+    );
+    const link = projectStateFor(state, 0).chain.at(-1)!;
+    expect(link.attackValue).toBeGreaterThan(link.defenseValue);
+
+    const intent = chooseHalaIntent({
+      seat: 0,
+      view: projectStateFor(state, 0),
+      legal: legalIntents(state, 0),
+      cards: cardData,
+    });
+    expect(intent.kind).not.toBe("play-card");
+  });
+
   it("does not waste Beckon Steel on a fully defended attack", () => {
     let state = createGame({
       decklists: [halaDeck(), decklists.dorinthea],

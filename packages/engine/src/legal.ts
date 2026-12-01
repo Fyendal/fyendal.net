@@ -412,6 +412,22 @@ function markInstantPlayMethod(
   ));
 }
 
+/** Meld sides offered in an instant-only window that are actions use the
+ * instant method; the instant side needs no announcement. */
+function markMeldActionSidesInstant(
+  state: GameStateInternal,
+  card: CardInstance,
+  candidates: GameIntent[],
+): GameIntent[] {
+  return candidates.map((candidate) => (
+    (candidate.kind === "play-card" || candidate.kind === "play-from-arsenal" || candidate.kind === "play-from-zone")
+    && candidate.meldSide !== undefined
+    && meldSideHasType(state, card, candidate.meldSide, "action")
+      ? { ...candidate, asInstant: true }
+      : candidate
+  ));
+}
+
 /** A variable declaration or scripted additional cost can pause before the
  * card becomes a stack layer. The hint is deliberately conservative:
  * synchronous additional costs merely skip an optimistic animation. */
@@ -484,8 +500,13 @@ function playIntentsForCard(
     (isAttackAction && cardTypesOf(state, card).includes("guardian")
       ? Number(player.flags.nextGuardianAttackCostReduction || 0)
       : 0);
+  const instantActionSides = new Set<MeldSide>((script?.meld ? ["left", "right", "both"] as MeldSide[] : [])
+    .filter((side) =>
+      meldSideHasType(state, card, side, "action") &&
+      canPlayAsInstant(state, runtime, player.seat, card, undefined, from, side)));
   const sides: MeldSide[] = (script?.meld ? ["left", "right", "both"] as MeldSide[] : [])
-    .filter((side) => player.actionPoints > 0 || !meldSideHasType(state, card, side, "action"));
+    .filter((side) =>
+      player.actionPoints > 0 || !meldSideHasType(state, card, side, "action") || instantActionSides.has(side));
   const alternativeCosts = alternativePlayCostOptions(state, player, card);
   const cardTargets: Array<number | undefined> = script?.playTargetOptions
     ? playTargetOptions(state, runtime, player.seat, card, undefined, from === "arsenal")
@@ -603,7 +624,15 @@ function playIntentsForCard(
     }
     return sideIntents;
   })));
-  return withPlayMethods(intents);
+  return withPreStackPresentation(script, intents).flatMap((intent): GameIntent[] => {
+    const side = "meldSide" in intent ? intent.meldSide : undefined;
+    if (!side || !instantActionSides.has(side)) return [intent];
+    const instant = { ...intent, asInstant: true as const };
+    const instantOnly = player.actionPoints < 1 || (
+      from !== "hand" && from !== "arsenal" && playFromZoneRequiresInstant(state, runtime, card, from, player.seat)
+    );
+    return instantOnly ? [instant] : [intent, instant];
+  });
 }
 
 /**
@@ -985,7 +1014,9 @@ function reactionIntents(
         : [undefined];
       const allyTargets = isAttackActionData(data) ? attackTargets(state, runtime, player) : [undefined];
       const markInstantMethod = (candidates: GameIntent[]): GameIntent[] =>
-        markInstantPlayMethod(candidates, hasType(data, "action") && asInstant);
+        script?.meld
+          ? markMeldActionSidesInstant(state, card, candidates)
+          : markInstantPlayMethod(candidates, hasType(data, "action") && asInstant);
       const firstCardIntent = intents.length;
       const boosts = boostChoices(state, player, card);
       for (const meldSide of meldSides) {
@@ -1427,10 +1458,12 @@ function enumerateIntents(
         )) {
           const script = scriptOf(state, card.cardId, card);
           const markInstantMethod = (candidates: GameIntent[]): GameIntent[] =>
-            markInstantPlayMethod(
-              candidates,
-              hasType(instanceDataOf(state, card), "action"),
-            );
+            script?.meld
+              ? markMeldActionSidesInstant(state, card, candidates)
+              : markInstantPlayMethod(
+                  candidates,
+                  hasType(instanceDataOf(state, card), "action"),
+                );
           const meldSides: Array<MeldSide | undefined> = script?.meld
             ? (["left", "right", "both"] as MeldSide[]).filter(
                 (side) =>

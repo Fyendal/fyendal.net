@@ -1936,7 +1936,10 @@ function scoreAttackReaction(data: CardData, input: BotPolicyInput): number {
   // defended attack wastes it outright.
   if (functional === "beckon steel|3") {
     if (!currentAttackHits(input)) return -100;
-    return counters >= 2 ? 100 : 10;
+    if (counters >= 2) return 100;
+    // Below the threshold the sharpen only pays off on a later swing; on the
+    // last one the counters are removed when the chain closes.
+    return zenithCanAttackAgain(input) ? 10 : -100;
   }
   if (functional === "slice up|1") {
     return counters > 0 && currentAttackHits(input) && input.view.players[1 - input.seat]!.handCount > 0
