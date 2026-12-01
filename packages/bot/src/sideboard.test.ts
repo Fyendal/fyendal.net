@@ -496,7 +496,7 @@ describe("Jarl Atlanta matchup presentation", () => {
       "AMA001", "ASB001", "TCC001", "EVO008", "SBZ001",
       "ARC113", "SIY001", "SBA001", "SVI001",
     ]) {
-      expect(validatePresentation(pool, jarlPresentationFor(opponent({ heroId })), "cc"))
+      expect(validatePresentation(pool, jarlPresentationFor(opponent({ heroId })), "cc", { cardPoolMode: "open" }))
         .toMatchObject({ ok: true });
     }
   });
@@ -613,7 +613,7 @@ describe("Hala Masterclass presentation", () => {
       opponent({ heroId: "AST001" }),
       opponent({ heroId: "OMN047" }),
     ]) {
-      expect(validatePresentation(pool, halaPresentationFor(matchup), "cc"))
+      expect(validatePresentation(pool, halaPresentationFor(matchup), "cc", { cardPoolMode: "open" }))
         .toMatchObject({ ok: true });
     }
   });

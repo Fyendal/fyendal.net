@@ -49,7 +49,6 @@ const BOTS: Readonly<Record<Format, readonly BotOption[]>> = {
       deckId: "bot-fang-dracai",
       deckType: "aggro",
       descriptionId: "lobby.bot.fang.description",
-      isNew: true,
     },
     {
       id: "aurora",
@@ -124,7 +123,6 @@ const BOTS: Readonly<Record<Format, readonly BotOption[]>> = {
       deckId: "bot-dorinthea-sage",
       deckType: "guardian",
       descriptionId: "lobby.bot.dorinthea.description",
-      isNew: true,
     },
     {
       id: "kayo",

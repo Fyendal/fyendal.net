@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe("BotOpponentModal", () => {
-  it("offers Ira, Hala, Jarl, Levia, Boltyn, and Aurora in a focused opponent dialog and hides banned Cindra", () => {
+  it("offers the legal CC bots in a focused opponent dialog and hides banned Hala, Cindra, and Jarl", () => {
     const html = renderToStaticMarkup(
       <TestI18nProvider>
         <BotOpponentModal format="cc" onSelect={vi.fn()} onClose={vi.fn()} />
@@ -33,18 +33,12 @@ describe("BotOpponentModal", () => {
     expect(html).toContain("Scarlet Revenger");
     expect(html).toContain("Beginner");
     expect(html).toContain("A straightforward Armory Deck that&#x27;s great for beginners.");
-    expect(html).toContain("Hala");
-    expect(html).toContain("Bladesaint of the Vow");
-    expect(html).toContain("Midrange");
-    expect(html).toContain("A flexible value deck that balances offense and defense.");
+    expect(html).not.toContain("Bladesaint of the Vow");
     expect(html).not.toContain("Dracai of Retribution");
-    expect(html).toContain("Cindra is hidden because its deck includes banned cards.");
+    expect(html).not.toContain("Vetreiði");
+    expect(html).toContain("Hala, Cindra, and Jarl are hidden because their decks include banned cards.");
     expect(html).toContain('>Show</button>');
     expect(html).toContain("Aggro");
-    expect(html).toContain("Jarl");
-    expect(html).toContain("Vetreiði");
-    expect(html).toContain("Defensive");
-    expect(html).toContain("A fatigue deck that blocks efficiently and wins the long game.");
     expect(html).toContain("Levia");
     expect(html).toContain("Shadowborn Abomination");
     expect(html).toContain("An aggressive deck that builds Gates for explosive Bloodrush turns.");
@@ -77,9 +71,13 @@ describe("BotOpponentModal", () => {
     expect(html).toContain("Shipwrecked Looter");
     expect(html).toContain("A board state deck that plays allies from the graveyard and attacks with his crew.");
     expect(html.indexOf("Shipwrecked Looter")).toBeLessThan(html.indexOf("Dracai of Blades"));
+    expect(html.match(/class="bot-new-ribbon"/g)).toHaveLength(1);
+    const firstCard = /data-modal-initial-focus="">(.*?)<\/button>/.exec(html)?.[1];
+    expect(firstCard).toContain('<span class="bot-new-ribbon">New</span>');
+    expect(firstCard).toContain('<strong class="bot-opponent-name">Gravy Bones</strong>');
   });
 
-  it("lists Fang first with the only New ribbon", () => {
+  it("lists Fang first without a New ribbon outside the beta", () => {
     const html = renderToStaticMarkup(
       <TestI18nProvider>
         <BotOpponentModal format="cc" onSelect={vi.fn()} onClose={vi.fn()} />
@@ -88,11 +86,16 @@ describe("BotOpponentModal", () => {
 
     expect(html).toContain("A tempo deck that swings daggers and collects Fealty to finish his quest.");
     expect(html.indexOf("Legacy of Tempest")).toBeLessThan(html.indexOf("Scarlet Revenger"));
-    expect(html.match(/class="bot-new-ribbon"/g)).toHaveLength(1);
-    expect(html).toMatch(/class="bot-opponent-card" data-modal-initial-focus="">.*?<span class="bot-new-ribbon">New<\/span><strong class="bot-opponent-name">Fang<\/strong>/);
+    expect(html).not.toContain('class="bot-new-ribbon"');
+    const firstCard = /data-modal-initial-focus="">(.*?)<\/button>/.exec(html)?.[1];
+    expect(firstCard).toContain('<strong class="bot-opponent-name">Fang</strong>');
   });
 
-  it("lists Dorinthea first in Silver Age with the only New ribbon", () => {
+  it("lists banned Dorinthea first in Silver Age without a New ribbon once banned bots are shown", () => {
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => key === BOT_SHOW_BANNED_STORAGE_KEY ? "1" : null,
+      setItem: vi.fn(),
+    });
     const html = renderToStaticMarkup(
       <TestI18nProvider>
         <BotOpponentModal format="silver-age" onSelect={vi.fn()} onClose={vi.fn()} />
@@ -101,11 +104,11 @@ describe("BotOpponentModal", () => {
 
     expect(html).toContain("A defensive deck that blocks patiently and swings Decimator Great Axe every turn.");
     expect(html.indexOf("Decimator Great Axe")).toBeLessThan(html.indexOf("SAGE Kayo"));
-    expect(html.match(/class="bot-new-ribbon"/g)).toHaveLength(1);
-    expect(html).toMatch(/class="bot-opponent-card" data-modal-initial-focus="">.*?<span class="bot-new-ribbon">New<\/span>/);
+    expect(html).toContain('role="tooltip">Banned cards:\nDecimator Great Axe, Sirens of Safe Harbor');
+    expect(html).not.toContain('class="bot-new-ribbon"');
   });
 
-  it("offers Kayo, Bravo, and SAGE Ira for Silver Age and hides banned Briar by default", () => {
+  it("offers Kayo and Bravo for Silver Age and hides banned Dorinthea, Briar, and SAGE Ira by default", () => {
     const html = renderToStaticMarkup(
       <TestI18nProvider>
         <BotOpponentModal format="silver-age" onSelect={vi.fn()} onClose={vi.fn()} />
@@ -117,12 +120,12 @@ describe("BotOpponentModal", () => {
     expect(html).toContain("Bravo");
     expect(html).toContain("Flattering Showman");
     expect(html).toContain("Defensive");
-    expect(html).toContain("Crimson Haze");
-    expect(html).toContain("Midrange");
+    expect(html).not.toContain("Decimator Great Axe");
+    expect(html).not.toContain("Crimson Haze");
     expect(html).not.toContain("Scarlet Revenger");
     expect(html).not.toContain("Elemental Runeblade");
     expect(html).not.toContain("Needs Open");
-    expect(html).toContain("Briar is hidden because its deck includes banned cards.");
+    expect(html).toContain("Dorinthea, Briar, and Ira are hidden because their decks include banned cards.");
   });
 
   it("shows banned Briar with an accessible custom tooltip once the toggle is on", () => {
