@@ -155,6 +155,7 @@ export function EndTurnConfirmation({
         options={[{
           key: "end-turn",
           label: intl.formatMessage({ id: "game.decision.endTurn.action" }),
+          spaceDefault: true,
           onChoose: onConfirm,
         }]}
       />

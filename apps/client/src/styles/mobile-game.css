@@ -649,20 +649,6 @@
     text-align: left;
     white-space: normal;
   }
-  .chain-close {
-    min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid #72552d;
-    border-radius: 4px;
-    clip-path: none;
-    background: #24170c;
-    color: #ead9b7;
-    font-family: var(--font-fantasy-meta);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: .08em;
-    line-height: 1;
-  }
   .chain-float-bar > .chain-hide,
   .stack-queue-strip > .stack-hide,
   .chain-float > .chain-hide-corner {

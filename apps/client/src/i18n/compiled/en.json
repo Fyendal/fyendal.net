@@ -27214,6 +27214,18 @@
       "value": "Activate"
     }
   ],
+  "game.action.close-chain": [
+    {
+      "type": 0,
+      "value": "Close chain"
+    }
+  ],
+  "game.action.close-chain.short": [
+    {
+      "type": 0,
+      "value": "CLOSE CHAIN"
+    }
+  ],
   "game.action.confirm-blocks": [
     {
       "type": 0,
@@ -27960,22 +27972,10 @@
       "value": "Base"
     }
   ],
-  "game.chain.close": [
-    {
-      "type": 0,
-      "value": "Close the combat chain"
-    }
-  ],
   "game.chain.closeOnHitEffects": [
     {
       "type": 0,
       "value": "Close on-hit effects"
-    }
-  ],
-  "game.chain.closeShort": [
-    {
-      "type": 0,
-      "value": "Close chain"
     }
   ],
   "game.chain.defender": [
@@ -31893,6 +31893,18 @@
     {
       "type": 0,
       "value": "Turn begins"
+    }
+  ],
+  "game.turn.closeChainPassPending": [
+    {
+      "type": 0,
+      "value": "Opponent passed to close the combat chain. If you act, they will regain priority."
+    }
+  ],
+  "game.turn.closeChainPassPendingYours": [
+    {
+      "type": 0,
+      "value": "You passed to close the combat chain. If the opponent acts, you will regain priority."
     }
   ],
   "game.turn.endPassPending": [

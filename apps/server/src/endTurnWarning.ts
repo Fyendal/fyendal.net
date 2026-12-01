@@ -4,11 +4,12 @@ import { hasType } from "@fyendal/shared";
 
 /** True when passing would give up an unused action point on the seat's own
  *  action-phase turn while an action card or weapon could still be used. The
- *  game's opening turn (engine turn 1, "turn 0" in play) never warns. The
- *  client asks before passing it, and the pass-until latch stops for it. */
+ *  game's opening turn (engine turn 1, "turn 0" in play) never warns, nor does
+ *  a pass that only closes the combat chain. The client asks before passing
+ *  it, and the pass-until latch stops for it. */
 export function forfeitsActionPoint(view: GameView, seat: number, candidates: readonly GameIntent[]): boolean {
   if (view.turn <= 1 || view.phase !== "action" || view.activePlayer !== seat) return false;
-  if (view.pendingDecision || view.stack.length > 0) return false;
+  if (view.pendingDecision || view.stack.length > 0 || view.chain.length > 0) return false;
   const player = view.players[seat];
   if (!player || player.actionPoints <= 0) return false;
 

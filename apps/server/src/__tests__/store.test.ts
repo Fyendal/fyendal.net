@@ -2018,6 +2018,35 @@ describe("PgRoomStore storage", () => {
     expect((await store.getRoom(code))!.seats[defender]!.passUntil).toMatchObject({ mode: "turn" });
   });
 
+  it("warns about a usable action point only once the pass would end the turn", async () => {
+    const { code, tokens } = await fullRoom();
+    await startGame(code, tokens);
+    const { attacker, defender, blows } = await forceContestedAttacks(code, 20, 3, false);
+    const play: GameIntent = { kind: "play-card", instanceId: blows[0]!.instanceId, pitchInstanceIds: [] };
+    expect((await store.applyIntent(code, { token: tokens[attacker] }, play)).ok).toBe(true);
+
+    let state = (await store.getRoom(code))!.state!;
+    for (let guard = 0; guard < 20 && (state.pendingDecision !== null || state.chain[0]?.resolved !== true); guard++) {
+      const actor = (state.pendingDecision?.player ?? state.priorityPlayer) as 0 | 1;
+      const answer: GameIntent = state.pendingDecision?.kind === "defend"
+        ? { kind: "defend", instanceIds: [] }
+        : { kind: "pass" };
+      expect((await store.applyIntent(code, { token: tokens[actor] }, answer)).ok).toBe(true);
+      state = (await store.getRoom(code))!.state!;
+    }
+    expect(state).toMatchObject({ phase: "action", priorityPlayer: attacker, pendingDecision: null });
+    expect(state.chain).toHaveLength(1);
+    expect(state.players[attacker]!.actionPoints).toBe(1);
+    expect(stateMessage((await store.getRoom(code))!, attacker)).not.toHaveProperty("endTurnWarning");
+
+    for (const seat of [attacker, defender]) {
+      expect((await store.applyIntent(code, { token: tokens[seat] }, { kind: "pass" })).ok).toBe(true);
+    }
+    state = (await store.getRoom(code))!.state!;
+    expect(state).toMatchObject({ turn: 3, phase: "action", priorityPlayer: attacker, pendingDecision: null, chain: [] });
+    expect(stateMessage((await store.getRoom(code))!, attacker)).toMatchObject({ endTurnWarning: true });
+  });
+
   it("pauses the turn shortcut before ending the seat's turn with a usable action point", async () => {
     const { code, tokens } = await fullRoom();
     await startGame(code, tokens);
@@ -2034,7 +2063,8 @@ describe("PgRoomStore storage", () => {
       expect((await store.applyIntent(code, { token: tokens[defender] }, answer)).ok).toBe(true);
       state = (await store.getRoom(code))!.state!;
     }
-    expect(state).toMatchObject({ turn: 3, phase: "action", priorityPlayer: attacker, pendingDecision: null, stack: [] });
+    // The latch passes the open chain closed and stops at the turn-ending pass.
+    expect(state).toMatchObject({ turn: 3, phase: "action", priorityPlayer: attacker, pendingDecision: null, stack: [], chain: [] });
     expect(state.players[attacker]!.actionPoints).toBe(1);
     const room = (await store.getRoom(code))!;
     expect(room.seats[attacker]!.passUntil).toMatchObject({ mode: "turn" });

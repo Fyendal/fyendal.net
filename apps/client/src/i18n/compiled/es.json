@@ -28094,6 +28094,18 @@
       "value": "Activar"
     }
   ],
+  "game.action.close-chain": [
+    {
+      "type": 0,
+      "value": "Cerrar cadena"
+    }
+  ],
+  "game.action.close-chain.short": [
+    {
+      "type": 0,
+      "value": "CERRAR CADENA"
+    }
+  ],
   "game.action.confirm-blocks": [
     {
       "type": 0,
@@ -28844,22 +28856,10 @@
       "value": "Base"
     }
   ],
-  "game.chain.close": [
-    {
-      "type": 0,
-      "value": "Cerrar la combat chain"
-    }
-  ],
   "game.chain.closeOnHitEffects": [
     {
       "type": 0,
       "value": "Cerrar efectos de on-hit"
-    }
-  ],
-  "game.chain.closeShort": [
-    {
-      "type": 0,
-      "value": "Cerrar cadena"
     }
   ],
   "game.chain.defender": [
@@ -32789,6 +32789,18 @@
     {
       "type": 0,
       "value": "Empieza el turno"
+    }
+  ],
+  "game.turn.closeChainPassPending": [
+    {
+      "type": 0,
+      "value": "El oponente pasó para cerrar la combat chain. Si actúas, recuperará la prioridad."
+    }
+  ],
+  "game.turn.closeChainPassPendingYours": [
+    {
+      "type": 0,
+      "value": "Pasaste para cerrar la combat chain. Si el oponente actúa, recuperarás la prioridad."
     }
   ],
   "game.turn.endPassPending": [

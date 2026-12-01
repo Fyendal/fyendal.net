@@ -26304,6 +26304,18 @@
       "value": "启动"
     }
   ],
+  "game.action.close-chain": [
+    {
+      "type": 0,
+      "value": "关闭战斗链"
+    }
+  ],
+  "game.action.close-chain.short": [
+    {
+      "type": 0,
+      "value": "关闭战斗链"
+    }
+  ],
   "game.action.confirm-blocks": [
     {
       "type": 0,
@@ -26858,22 +26870,10 @@
       "value": "基础值"
     }
   ],
-  "game.chain.close": [
-    {
-      "type": 0,
-      "value": "关闭战斗链"
-    }
-  ],
   "game.chain.closeOnHitEffects": [
     {
       "type": 0,
       "value": "关闭 On-hit effects"
-    }
-  ],
-  "game.chain.closeShort": [
-    {
-      "type": 0,
-      "value": "关闭战斗链"
     }
   ],
   "game.chain.defender": [
@@ -30665,6 +30665,18 @@
     {
       "type": 0,
       "value": "回合开始"
+    }
+  ],
+  "game.turn.closeChainPassPending": [
+    {
+      "type": 0,
+      "value": "对手已让过优先权以关闭战斗链。如果你现在行动，对手将重新获得优先权。"
+    }
+  ],
+  "game.turn.closeChainPassPendingYours": [
+    {
+      "type": 0,
+      "value": "你已让过优先权以关闭战斗链。如果对手现在行动，你将重新获得优先权。"
     }
   ],
   "game.turn.endPassPending": [

@@ -169,6 +169,7 @@ describe("status action", () => {
 
   it.each([
     ["end-turn", "End turn (Space)"],
+    ["close-chain", "Close chain (Space)"],
     ["pass", "Pass (Space)"],
     ["confirm-no-blocks", "Confirm no blocks (Space)"],
   ] as const)("renders the derived %s primary action", (primaryAction, title) => {

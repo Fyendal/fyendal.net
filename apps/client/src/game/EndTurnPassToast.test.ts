@@ -8,11 +8,23 @@ const MESSAGE = "Opponent passed to end their turn. If you act, they will regain
 
 const YOURS = "You passed to end your turn. If the opponent acts, you will regain priority.";
 
-function renderToast(placement?: "divider" | "mobile-hand", passer?: "opponent" | "you") {
+const CHAIN = "Opponent passed to close the combat chain. If you act, they will regain priority.";
+
+const CHAIN_YOURS = "You passed to close the combat chain. If the opponent acts, you will regain priority.";
+
+function renderToast(placement?: "divider" | "mobile-hand", passer?: "opponent" | "you", closesChain = false) {
   return renderToStaticMarkup(createElement(
     IntlProvider,
-    { locale: "en", messages: { "game.turn.endPassPending": MESSAGE, "game.turn.endPassPendingYours": YOURS } },
-    createElement(EndTurnPassToast, { ...(placement ? { placement } : {}), ...(passer ? { passer } : {}) }),
+    {
+      locale: "en",
+      messages: {
+        "game.turn.endPassPending": MESSAGE,
+        "game.turn.endPassPendingYours": YOURS,
+        "game.turn.closeChainPassPending": CHAIN,
+        "game.turn.closeChainPassPendingYours": CHAIN_YOURS,
+      },
+    },
+    createElement(EndTurnPassToast, { ...(placement ? { placement } : {}), ...(passer ? { passer } : {}), closesChain }),
   ));
 }
 
@@ -33,6 +45,11 @@ describe("EndTurnPassToast", () => {
     expect(html).toContain("end-turn-pass-toast-divider end-turn-pass-toast-opposing");
     expect(html).toContain(YOURS);
     expect(renderToast()).not.toContain("end-turn-pass-toast-opposing");
+  });
+
+  it("names the combat chain when the pass only closes it", () => {
+    expect(renderToast("divider", "opponent", true)).toContain(CHAIN);
+    expect(renderToast("divider", "you", true)).toContain(CHAIN_YOURS);
   });
 
   it("supports positioning above the mobile hand", () => {

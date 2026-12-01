@@ -775,7 +775,7 @@
     --hud-glow-y: 0px;
   }
   .status-float .life { font-size: 25px; }
-  .status-float .btn-pass { padding: 5px 14px; }
+  .status-float .btn-pass { min-width: 0; padding: 5px 14px; }
   .decision-float { bottom: 94px; }
   .chain-float { max-height: 78vh; }
   .opp-hand { top: 54px; }

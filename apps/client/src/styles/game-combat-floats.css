@@ -26,6 +26,19 @@
   transform: translate(-50%, -50%);
   max-width: min(874px, 80vw);
 }
+/* Centered on the mat, moved left only as far as the HUD's strip
+   (--hud-reserve) requires, and no wider than the lane beside it. */
+@media (min-width: 701px) {
+  .chain-float {
+    --chain-float-tx: clamp(
+      8px - var(--mat-cx),
+      var(--mat-cx) - var(--hud-reserve, 0px) - 100%,
+      -50%
+    );
+    transform: translate(var(--chain-float-tx), -50%);
+    max-width: min(874px, 80vw, calc(100vw - var(--rail-w) - var(--hud-reserve, 0px) - 16px));
+  }
+}
 /* On laptop/desktop, center the stack in the flexible lane between the
    opponent's arms and first weapon. With the default seven equal card columns
    this expression is the exact midpoint of that lane; compact layouts replace
@@ -223,6 +236,15 @@
 .table[data-motion-preference="reduced"] .status-float,
 .table[data-motion-preference="reduced"] .status-float .life { transition: none; }
 .table[data-motion-preference="reduced"] .status-float:has(.life-me.life-priority-pulse) { animation: none; }
+/* One button width for every label, so the HUD keeps its size, and the chain
+   window beside it its place, as the action changes. */
+@media (min-width: 701px) {
+  .status-float .btn-pass {
+    min-width: 10.8em;
+    padding-inline: 10px;
+  }
+  :where(.table.hud-is-compact) .status-float .btn-pass { min-width: 11.1em; }
+}
 /* Match the square board's pile column and leave space beside its graveyards. */
 @media (min-width: 701px) {
   .table:has(.mat-square-board) .status-float {
@@ -428,16 +450,6 @@
   color: #c9a627;
 }
 .chain-hide-corner { display: none; }
-.chain-close {
-  padding: 0 9px;
-  font-size: 13px;
-  line-height: 1.5;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  background: transparent;
-  border-color: #b8933f55;
-  color: #e8d9b0;
-}
 /* The selected link stays compact in the center while the numbered history
    rail remains visible on its right edge. */
 .chain-body {

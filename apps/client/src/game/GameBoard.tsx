@@ -675,8 +675,20 @@ export function GameBoard() {
   const lethalRisk = warnLethalPass && view !== null && yourSeat !== null && !spectating && screen !== "replay"
     ? lethalPassRisk(view, yourSeat, legal)
     : null;
+  const endTurnConfirmOpen = (confirmEndTurn || confirmPassUntil !== null) && endTurnWarning;
+  const closeEndTurnConfirm = () => {
+    setConfirmEndTurn(false);
+    setConfirmPassUntil(null);
+  };
+  const confirmEndTurnPass = () => {
+    closeEndTurnConfirm();
+    if (confirmPassUntil) sendPassUntil(confirmPassUntil);
+    else if (sendIntent({ kind: "pass" })) resetSel();
+  };
   useGameShortcuts({
     passEnabled: passHotkeyEnabled && !confirmEndTurn && !confirmLethalPass && confirmPassUntil === null,
+    endTurnConfirmEnabled: passHotkeyEnabled && endTurnConfirmOpen && !confirmLethalPass,
+    onConfirmEndTurn: confirmEndTurnPass,
     hotkeyIntent,
     pendingDecision: view?.pendingDecision ?? null,
     setConfirmArsenalSkip: setConfirmSkipArsenal,
@@ -991,6 +1003,8 @@ export function GameBoard() {
     !replaying &&
     view.endTurnPassPending === true &&
     view.activePlayer !== actingSeat;
+  // With a chain open, the turn player's pass closes it instead of ending the turn.
+  const passClosesChain = view.chain.length > 0;
   // Self-play: the opposing seat answers your pass, so the notice moves to its side.
   const endTurnPasser = soloGame && actingSeat !== orientationSeat ? "you" : "opponent";
   const timingFloat = showPriorityFloat ? (
@@ -1387,7 +1401,7 @@ export function GameBoard() {
         : spectating || replaying || view.phase === "game-over"
           ? null
           : view.phase === "action" && myTurn
-            ? "end-turn"
+            ? passClosesChain ? "close-chain" : "end-turn"
             : "pass";
   const primaryActionDisabled =
     roomCommandPending ||
@@ -1743,7 +1757,7 @@ export function GameBoard() {
           ) : null}
           <div className="mat-divider-center">
             {showEndTurnPassToast && !mobileFloatViewport
-              ? <EndTurnPassToast placement="divider" passer={endTurnPasser} />
+              ? <EndTurnPassToast placement="divider" passer={endTurnPasser} closesChain={passClosesChain} />
               : null}
             {timingFloat}
             <div className="mat-divider-mini-dock" ref={setSplitLineMiniHost} />
@@ -1837,7 +1851,7 @@ export function GameBoard() {
       />
 
       {showEndTurnPassToast && mobileFloatViewport
-        ? <EndTurnPassToast placement="mobile-hand" passer={endTurnPasser} />
+        ? <EndTurnPassToast placement="mobile-hand" passer={endTurnPasser} closesChain={passClosesChain} />
         : null}
 
       {/* ── floating status window: life + remaining AP + pass.
@@ -1914,7 +1928,6 @@ export function GameBoard() {
               clearPitch();
             }
           : undefined}
-        onCloseChain={derived.canCloseChain ? () => send({ kind: "close-chain" }) : null}
         activatableCardIds={boardActionState.activatable}
         selectedAbilitySourceInstanceId={
           sel.kind === "activate" ? sel.sourceInstanceId : null
@@ -1943,19 +1956,8 @@ export function GameBoard() {
               onCancel: () => setConfirmLethalPass(false),
             }
           : null}
-        endTurnConfirmation={(confirmEndTurn || confirmPassUntil !== null) && endTurnWarning
-          ? {
-              onConfirm: () => {
-                setConfirmEndTurn(false);
-                setConfirmPassUntil(null);
-                if (confirmPassUntil) sendPassUntil(confirmPassUntil);
-                else send({ kind: "pass" });
-              },
-              onCancel: () => {
-                setConfirmEndTurn(false);
-                setConfirmPassUntil(null);
-              },
-            }
+        endTurnConfirmation={endTurnConfirmOpen
+          ? { onConfirm: confirmEndTurnPass, onCancel: closeEndTurnConfirm }
           : null}
         pitchFocused={choosingPitch || pitchSource !== null}
         pending={{

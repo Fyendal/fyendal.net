@@ -329,7 +329,6 @@ export function ChainFloat({
   stagedAttackModifiers,
   onUnstage,
   onUnstageAll,
-  onCloseChain,
   activatableCardIds,
   selectedAbilitySourceInstanceId,
   onActivateCard,
@@ -353,8 +352,6 @@ export function ChainFloat({
   onUnstage?: (instanceId: number) => void;
   /** clear every defender staged on the current link */
   onUnstageAll?: () => void;
-  /** the chain is open and closable by the viewer — shows a close button */
-  onCloseChain?: (() => void) | null;
   /** Combat-chain cards with an activated ability in the authoritative legal intents. */
   activatableCardIds?: ReadonlySet<number>;
   selectedAbilitySourceInstanceId?: number | null;
@@ -382,7 +379,8 @@ export function ChainFloat({
   const browsedIndex = chainBrowse?.revision === timelineRevision
     ? chainBrowse.index
     : null;
-  const chainFloat = useFloatDrag({ axis: "y" }); // chain moves vertically only
+  // The chain moves vertically only; CSS keeps it clear of the HUD.
+  const chainFloat = useFloatDrag({ axis: "y", hTransform: "translateX(var(--chain-float-tx, -50%))" });
   const chainRef = useRef<HTMLDivElement | null>(null);
 
   // a fresh chain link always re-opens the floating chain panel
@@ -484,15 +482,6 @@ export function ChainFloat({
         >
           <div className="chain-float-bar">
             {children ? <div className="chain-priority-slot">{children}</div> : null}
-            {onCloseChain && (
-              <button
-                className="chain-close"
-                title={intl.formatMessage({ id: "game.chain.close" })}
-                onClick={onCloseChain}
-              >
-                {intl.formatMessage({ id: "game.chain.closeShort" })}
-              </button>
-            )}
             <ChainMinimizeButton placement="header" onMinimize={() => setChainHidden(true)} />
           </div>
           <ChainMinimizeButton placement="corner" onMinimize={() => setChainHidden(true)} />

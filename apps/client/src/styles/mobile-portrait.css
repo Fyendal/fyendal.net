@@ -61,7 +61,8 @@
     gap: 0;
     padding-inline: 6px;
     line-height: 1.15;
-    white-space: nowrap;
+    text-align: center;
+    text-wrap: balance;
   }
   .mobile-primary-action .shortcut-key { display: none; }
   .mobile-gamebar-actions button {

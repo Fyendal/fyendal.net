@@ -16,6 +16,8 @@ export function useGameShortcuts({
   setConfirmLethalPass,
   warnBeforeEndTurn,
   setConfirmEndTurn,
+  endTurnConfirmEnabled,
+  onConfirmEndTurn,
   onSend,
   onReset,
   actionShortcutEnabled,
@@ -32,6 +34,9 @@ export function useGameShortcuts({
   setConfirmLethalPass: (confirmed: boolean) => void;
   warnBeforeEndTurn: boolean;
   setConfirmEndTurn: (confirmed: boolean) => void;
+  /** The end-turn confirmation is open and Space may answer it. */
+  endTurnConfirmEnabled: boolean;
+  onConfirmEndTurn: () => void;
   onSend: (intent: GameIntent) => boolean;
   onReset: () => void;
   actionShortcutEnabled: boolean;
@@ -73,6 +78,17 @@ export function useGameShortcuts({
     warnBeforeEndTurn,
     warnBeforeLethalPass,
   ]);
+
+  useEffect(() => {
+    if (!endTurnConfirmEnabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!shouldPassOnSpace(event)) return;
+      event.preventDefault();
+      onConfirmEndTurn();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [endTurnConfirmEnabled, onConfirmEndTurn]);
 
   useEffect(() => {
     if (!actionShortcutEnabled) return;

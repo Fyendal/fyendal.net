@@ -8,7 +8,7 @@ import { LifeHeroPortrait } from "./LifeHeroPortrait.js";
 import { TooltipButton } from "../components/TooltipButton.js";
 import { UiIcon } from "../components/UiIcon.js";
 
-export type PrimaryAction = "end-turn" | "confirm-blocks" | "confirm-no-blocks" | "pass";
+export type PrimaryAction = "end-turn" | "close-chain" | "confirm-blocks" | "confirm-no-blocks" | "pass";
 
 export type LifeChange = {
   amount: number;

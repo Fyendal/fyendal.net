@@ -23,6 +23,7 @@ import {
   ArsenalSkipConfirmation,
   boostOptionLabel,
   ChainCloseConfirmation,
+  EndTurnConfirmation,
   orderedBoostOptions,
   OptDecisionInstructions,
 } from "./decision/ActionConfirmations.js";
@@ -1378,6 +1379,18 @@ describe("arsenal skip confirmation", () => {
     expect(html).toContain("Skip arsenal?");
     expect(html).toContain("Skip arsenal");
     expect(html).toContain("Cancel");
+  });
+});
+
+describe("end-turn confirmation", () => {
+  it("offers Space to end the turn anyway", () => {
+    const html = renderLocalized(createElement(EndTurnConfirmation, {
+      onConfirm: () => undefined,
+      onCancel: () => undefined,
+    }));
+
+    expect(html).toContain("End turn anyway");
+    expect(html).toContain('aria-keyshortcuts="Space"');
   });
 });
 

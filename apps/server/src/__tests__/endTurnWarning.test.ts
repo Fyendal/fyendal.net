@@ -19,6 +19,7 @@ function view(overrides: Partial<GameView> = {}, actionPoints = 1): GameView {
     activePlayer: 0,
     pendingDecision: null,
     stack: [],
+    chain: [],
     players: [player, { ...player, hand: [], weapons: [] }],
     ...overrides,
   } as unknown as GameView;
@@ -50,5 +51,10 @@ describe("forfeitsActionPoint", () => {
     expect(
       forfeitsActionPoint(view({ stack: [{}] as unknown as GameView["stack"] }), 0, [playAction]),
     ).toBe(false);
+  });
+
+  it("does not warn while the pass only closes an open combat chain", () => {
+    const chain = [{ resolved: true }] as unknown as GameView["chain"];
+    expect(forfeitsActionPoint(view({ chain }), 0, [playAction, swingWeapon])).toBe(false);
   });
 });
