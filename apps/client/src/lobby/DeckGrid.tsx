@@ -86,6 +86,12 @@ export function deckIsLegalForRoom(deck: DeckSummary, cardPoolMode: CardPoolMode
   return deckBlockedCards(deck, cardPoolMode).length === 0 && !deckOverLimits(deck, cardPoolMode);
 }
 
+/** Narrowest pool that admits the deck; null when the legal pool does. */
+export function deckNeededPool(deck: DeckSummary): Exclude<CardPoolMode, "legal"> | null {
+  if ((deck.bannedCards?.length ?? 0) > 0 || (deck.constructionIssues?.length ?? 0) > 0) return "open";
+  return (deck.futureCards?.length ?? 0) > 0 ? "future" : null;
+}
+
 export function deckConstructionMessages(intl: IntlShape, deck: DeckSummary): string[] {
   return (deck.constructionIssues ?? []).map((issue) => issue.kind === "too-many-copies"
     ? intl.formatMessage(
@@ -124,8 +130,7 @@ export function DeckTile(props: {
   const bannedCards = d.bannedCards ?? [];
   const futureCards = d.futureCards ?? [];
   const constructionMessages = deckConstructionMessages(intl, d);
-  const neededPool = bannedCards.length > 0 || constructionMessages.length > 0 ? "open"
-    : futureCards.length > 0 ? "future" : null;
+  const neededPool = deckNeededPool(d);
   const poolReasons = [
     ...(bannedCards.length > 0
       ? [intl.formatMessage({ id: "lobby.deck.bannedList" }, { cards: bannedCards.join("\n") })]

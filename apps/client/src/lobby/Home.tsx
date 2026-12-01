@@ -1,11 +1,18 @@
 import { useId, useState } from "react";
 import { useIntl } from "react-intl";
 import { useShallow } from "zustand/react/shallow";
+import type { DeckSummary } from "@fyendal/protocol";
 import type { CardPoolMode, Format } from "@fyendal/shared";
 import { loadHomeFormat, loadHomeGameMode, saveHomeFormat, saveHomeGameMode, type HomeGameMode } from "../storage.js";
 import { useStore } from "../store.js";
 import playPoster from "../../../assets/play-poster.jpg";
-import { deckChoicesFor, deckIsLegalForRoom, sortDecksForPicker } from "./DeckGrid.js";
+import {
+  ImportDeckModal,
+  deckChoicesFor,
+  deckIsLegalForRoom,
+  deckNeededPool,
+  sortDecksForPicker,
+} from "./DeckGrid.js";
 import { DeckDropdown } from "./CreateRoomModal.js";
 import { RoomCard } from "./RoomCard.js";
 import { SoloModeModal } from "./SoloModeModal.js";
@@ -13,6 +20,7 @@ import { CardPoolHelp } from "./CardPoolHelp.js";
 import { SandboxSwitch } from "./SandboxSwitch.js";
 import { OpponentPicker, startMessageId } from "./OpponentPicker.js";
 import { formatSelectLabel } from "./FormatBadge.js";
+import { UiIcon } from "../components/UiIcon.js";
 import { deckCardPool, pairableSearchers } from "../matchmaking/pairableSearchers.js";
 
 /** Play setup and rooms the account can reclaim. */
@@ -66,6 +74,7 @@ export function Home() {
   );
   const [choosingSolo, setChoosingSolo] = useState(false);
   const [sandbox, setSandbox] = useState(false);
+  const [importing, setImporting] = useState(false);
   const cardPoolId = useId();
   const opponentLabelId = useId();
 
@@ -84,6 +93,23 @@ export function Home() {
   const searching = pairableSearchers(
     queueCounts[format], cardPoolMode, deckCardPool(selectedDeck), queuedFormat === format,
   );
+
+  const chooseFormat = (nextFormat: Format) => {
+    setFormat(nextFormat);
+    setSelectedDeckId("");
+    if (typeof localStorage !== "undefined") {
+      saveHomeFormat(localStorage, authUser, nextFormat);
+    }
+  };
+
+  // The form follows an imported deck: its format, a pool that admits it.
+  const selectImportedDeck = (deck: DeckSummary) => {
+    setImporting(false);
+    if (deck.format !== format) chooseFormat(deck.format);
+    const neededPool = deckIsLegalForRoom(deck, cardPoolModes[deck.format]) ? null : deckNeededPool(deck);
+    if (neededPool) setCardPoolMode(deck.format, neededPool);
+    setSelectedDeckId(deck.id);
+  };
 
   const selectMode = (nextMode: HomeGameMode) => {
     setMode(nextMode);
@@ -142,14 +168,7 @@ export function Home() {
               <select
                 value={format}
                 disabled={queuedFormat !== null}
-                onChange={(event) => {
-                  const nextFormat = event.target.value as Format;
-                  setFormat(nextFormat);
-                  setSelectedDeckId("");
-                  if (typeof localStorage !== "undefined") {
-                    saveHomeFormat(localStorage, authUser, nextFormat);
-                  }
-                }}
+                onChange={(event) => chooseFormat(event.target.value as Format)}
               >
                 <option value="silver-age">{formatSelectLabel(intl, "silver-age")}</option>
                 <option value="cc">{formatSelectLabel(intl, "cc")}</option>
@@ -157,7 +176,18 @@ export function Home() {
             </label>
 
             <div className="home-play-field home-play-deck-field">
-              <span>{intl.formatMessage({ id: "common.deck" })}</span>
+              <div className="home-play-field-label">
+                <span>{intl.formatMessage({ id: "common.deck" })}</span>
+                <button
+                  type="button"
+                  className="home-deck-import"
+                  disabled={queuedFormat !== null}
+                  onClick={() => setImporting(true)}
+                >
+                  <UiIcon name="plus" />
+                  {intl.formatMessage({ id: "lobby.deck.import" })}
+                </button>
+              </div>
               <DeckDropdown
                 key={format}
                 decks={choices}
@@ -219,6 +249,9 @@ export function Home() {
         </form>
       </section>
 
+      {importing ? (
+        <ImportDeckModal format={format} onImported={selectImportedDeck} onClose={() => setImporting(false)} />
+      ) : null}
       {choosingSolo && selectedDeck ? (
         <SoloModeModal
           format={format}

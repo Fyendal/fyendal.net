@@ -57,3 +57,11 @@ describe("Home live searchers", () => {
     expect(html).not.toContain("opponent-picker-live");
   });
 });
+
+describe("Home deck import", () => {
+  it("offers import on the deck field and locks it while searching", () => {
+    expect(render()).toMatch(/<button type="button" class="home-deck-import">.*?Import deck<\/button>/);
+    expect(render({ queuedFormat: "cc" }))
+      .toMatch(/<button type="button" class="home-deck-import" disabled="">/);
+  });
+});

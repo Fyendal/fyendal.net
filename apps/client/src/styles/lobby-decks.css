@@ -1178,6 +1178,27 @@
 .home-card-pool-tooltip dl { display: grid; gap: 7px; margin: 0; }
 .home-card-pool-tooltip dt { color: var(--gold); font-weight: 700; }
 .home-card-pool-tooltip dd { margin: 1px 0 0; color: var(--text-secondary); }
+.home-deck-import {
+  display: inline-flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  clip-path: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 600 13px/1.2 var(--font-lobby-ui);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+.home-deck-import .ui-icon { width: 13px; height: 13px; color: var(--bronze); }
+.home-deck-import:hover { background: transparent; }
+.home-deck-import:enabled:is(:hover, :focus-visible),
+.home-deck-import:enabled:is(:hover, :focus-visible) .ui-icon { color: var(--gold); }
+.home-deck-import:focus-visible { outline: 2px solid var(--gold); outline-offset: 4px; }
 .home-play-field select {
   width: 100%;
   min-height: 50px;
@@ -1284,6 +1305,7 @@
 @media (max-width: 700px) {
   .home-play-poster { aspect-ratio: auto; }
   .home-play-poster img { position: static; height: auto; }
+  .home-deck-import { display: none; }
   /* The heading, search and both filters fit above the fold so the decks
      themselves start within the first screen. */
   .deck-library-panel { padding: 16px 14px 18px; }

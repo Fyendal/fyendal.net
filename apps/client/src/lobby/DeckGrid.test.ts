@@ -170,3 +170,21 @@ describe("filterAndSortDecks", () => {
     }).map((deck) => deck.id)).toEqual(["future"]);
   });
 });
+
+describe("deckNeededPool", () => {
+  it("names the narrowest pool that admits a deck", async () => {
+    const { deckIsLegalForRoom, deckNeededPool } = await import("./DeckGrid.js");
+    const base: DeckSummary = {
+      id: "deck", name: "Deck", format: "cc", fabraryUrl: null, heroName: "Briar",
+      deckSize: 60, updatedAt: 1, art: { highestRarity: false, picks: {} },
+    };
+    const future = { ...base, futureCards: ["Unreleased"] };
+    const banned = { ...future, bannedCards: ["Banned"] };
+
+    expect(deckNeededPool(base)).toBeNull();
+    expect(deckNeededPool(future)).toBe("future");
+    expect(deckNeededPool(banned)).toBe("open");
+    expect(deckIsLegalForRoom(future, deckNeededPool(future)!)).toBe(true);
+    expect(deckIsLegalForRoom(banned, deckNeededPool(banned)!)).toBe(true);
+  });
+});
