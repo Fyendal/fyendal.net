@@ -79,6 +79,22 @@ describe("hand solver", () => {
     expect(result.value).toBeCloseTo(6 + 1.5);
   });
 
+  const tide = (extra: Partial<SolverCard> = {}) =>
+    blue({ name: "tide", onPitch: (view) => ({ flags: { tide: view.flag("tide") + 1 } }), ...extra });
+  const tidal = (cost: number) => red(6, { cost, goAgainIn: (view) => view.flag("tide") >= 2 });
+
+  it("never pitches a trigger card once the cost is already covered", () => {
+    const result = new HandSolver([tidal(3), tide(), tide(), red(4)]).solve();
+    expect(result.line[0]?.pitchIds).toHaveLength(1);
+    expect(result.damage).toBe(6);
+  });
+
+  it("pitches a spare trigger card while the cost is still owed", () => {
+    const result = new HandSolver([tidal(2), tide({ pitch: 1 }), tide(), red(4)]).solve();
+    expect(result.line[0]?.pitchIds).toHaveLength(2);
+    expect(result.damage).toBe(10);
+  });
+
   it("swings a weapon once per turn after a go-again card", () => {
     const sword = card({ kind: "weapon", zone: "weapon", power: 3, cost: 1, pitch: 0, name: "sword" });
     const result = new HandSolver([red(3, { goAgain: true }), blue(), sword]).solve();

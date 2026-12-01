@@ -485,7 +485,9 @@ export class HandSolver {
   }
 
   /** Pitch sets that pay `cost`: every card is necessary unless it has a
-   * pitch trigger. Functionally identical sets are explored once. */
+   * pitch trigger, and pitching stops once the cost is covered, so the
+   * largest card is always still owed. Functionally identical sets are
+   * explored once. */
   private payments(state: TurnState, playedIndex: number, cost: number): readonly (readonly number[])[] {
     const need = cost - state.resources;
     if (need <= 0) return NO_PAYMENT;
@@ -502,8 +504,12 @@ export class HandSolver {
     for (let mask = 1; mask < 1 << candidates.length; mask++) {
       const chosen = candidates.filter((_, bit) => (mask & (1 << bit)) !== 0);
       let total = 0;
-      for (const index of chosen) total += this.cards[index]!.pitch;
-      if (total < need) continue;
+      let largest = 0;
+      for (const index of chosen) {
+        total += this.cards[index]!.pitch;
+        largest = Math.max(largest, this.cards[index]!.pitch);
+      }
+      if (total < need || total - largest >= need) continue;
       const minimal = chosen.every((index) => {
         const card = this.cards[index]!;
         return card.onPitch !== undefined || total - card.pitch < need;

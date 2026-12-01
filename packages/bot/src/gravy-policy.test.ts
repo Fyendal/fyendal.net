@@ -32,6 +32,8 @@ const CONQUEROR = "FAB355";
 const RICHES = "SEA000";
 const GOLD = "MPW154";
 const CHART = "SEA048";
+const GIVE_NO_QUARTER = "SEA049";
+const LOOT_THE_HOLD = "GEM084";
 const EYE_OF_OPHIDIA = "ARC000";
 const GOLDEN_TIPPLE = "SGB022";
 const LOAN_SHARK = "SEA131";
@@ -40,6 +42,8 @@ const MURDEROUS_RABBLE = "SGB024";
 const TIP_THE_BARKEEP = "SEA132";
 const COMPASS_LOOK = "Compass of Sunken Depths ability";
 const HOOK_BAIT = "Gold-Baited Hook ability";
+const BOOTS = "Mage Master Boots ability";
+const GOLD_CRACK = "Gold ability";
 
 function gravyDeck(opponent: Decklist): Decklist {
   return { heroId: precon("bot-gravy-bones")!.pool.heroId, ...gravyPresentationFor(opponent) };
@@ -122,13 +126,15 @@ function cardIdOf(state: Game, instanceId: number): string | undefined {
     (instanceId === me.hero.instanceId ? me.hero.cardId : undefined);
 }
 
-/** Gravy plays its current turn against a passive opponent. */
-function playTurn(state: Game): TurnLog {
+/** Gravy plays its current turn against a passive opponent, optionally
+ * believing the opponent's deck is `opponentDeck`. */
+function playTurn(state: Game, opponentDeck?: readonly string[]): TurnLog {
   const log: TurnLog = { state, actions: [], pitched: [], chosen: [] };
   const turn = state.turn;
   let memory: DeckTopMemory | undefined;
   const decide = (): GameIntent => {
-    const observed = input(state);
+    const seen = input(state);
+    const observed = opponentDeck ? { ...seen, decklists: { ...seen.decklists, opponent: [...opponentDeck] } } : seen;
     memory = observeDeckTop(memory, observed.view, 0, cardData);
     return chooseGravyIntent(memory ? { ...observed, knownDeckTop: memory.card } : observed);
   };
@@ -518,12 +524,65 @@ describe("Gravy going first", () => {
     return state;
   }
 
-  it("bins an ally with a blue cantrip and brings it back, holding plain attacks", () => {
+  const attacks = (turn: TurnLog) => turn.actions.filter((action) => action.endsWith(" attack"));
+  /** A deck with enough instants that it rarely blocks on turn one. */
+  const instantHeavy = [...Array.from({ length: 32 }, () => "ANQ031"), ...Array.from({ length: 8 }, () => "WTR163")];
+
+  it("bins an ally with a blue cantrip and brings it back, holding every attack", () => {
     const turn = playTurn(opening([PORTSIDE, SAWBONES, SUNKEN_TREASURE, CONQUEROR]));
     expect(turn.chosen[0]).toBe(SAWBONES);
     expect(turn.actions).toContain("Sawbones, Dock Hand from graveyard");
-    expect(turn.actions).toContain("Sawbones, Dock Hand attack");
+    expect(attacks(turn)).toEqual([]);
     expect(turn.actions).not.toContain(named(CONQUEROR));
+  });
+
+  it("enters two allies without attacking or spending Mage Master Boots", () => {
+    const state = opening([GIVE_NO_QUARTER, CHART, GOLDEN_TIPPLE, CALL_TO_THE_GRAVE]);
+    stackDeckTop(state, RICHES);
+    stackDeckTop(state, SWABBIE);
+    const turn = playTurn(state);
+    expect(turn.actions).toContain("Swabbie from graveyard");
+    expect(turn.actions).toContain("Chum, Friendly First Mate from graveyard");
+    expect(attacks(turn)).toEqual([]);
+    expect(turn.actions).not.toContain(BOOTS);
+  });
+
+  it("keeps its Boots, Gold and Hook once no attack can bin another ally", () => {
+    // One Jittery Bones mills Chum; Chart then mills Swabbie for a Gold and pitches Golden Tipple.
+    const state = opening([GIVE_NO_QUARTER, CHART, JITTERY_BONES, JITTERY_BONES]);
+    for (const cardId of [GOLDEN_TIPPLE, SWABBIE, CHUM]) stackDeckTop(state, cardId);
+    const turn = playTurn(state);
+    expect(turn.actions).toContain("Chum, Friendly First Mate from graveyard");
+    expect(turn.actions).toContain("Swabbie from graveyard");
+    for (const idle of [BOOTS, GOLD_CRACK, HOOK_BAIT]) expect(turn.actions).not.toContain(idle);
+    expect(turn.actions.filter((action) => action === named(JITTERY_BONES))).toHaveLength(1);
+    expect(turn.state.players[0]!.board.map((card) => named(card.cardId))).toContain("Gold");
+  });
+
+  it("mills a looked-at ally with Chart the High Seas and brings it back", () => {
+    const state = opening([GIVE_NO_QUARTER, CHART, SUNKEN_TREASURE, RICHES]);
+    stackDeckTop(state, BACK_ALLEY);
+    stackDeckTop(state, CHUM);
+    const turn = playTurn(state);
+    expect(turn.actions.slice(0, 2)).toEqual([COMPASS_LOOK, named(GIVE_NO_QUARTER)]);
+    expect(turn.actions).toContain(named(CHART));
+    expect(turn.actions.at(-1)).toBe("Chum, Friendly First Mate from graveyard");
+  });
+
+  it("still attacks with its allies into a deck that rarely blocks", () => {
+    const turn = playTurn(opening([PORTSIDE, SAWBONES, SUNKEN_TREASURE, RICHES]), instantHeavy);
+    expect(attacks(turn)).toContain("Sawbones, Dock Hand attack");
+  });
+
+  it("pitches a second blue for Conqueror's go again only while its cost is owed", () => {
+    const state = opening([PORTSIDE, SAWBONES, SUNKEN_TREASURE, CONQUEROR]);
+    stackDeckTop(state, LOOT_THE_HOLD);
+    const turn = playTurn(state, instantHeavy);
+    const conqueror = turn.actions.indexOf(named(CONQUEROR));
+    expect(turn.actions.indexOf("Sawbones, Dock Hand from graveyard")).toBeGreaterThanOrEqual(0);
+    expect(conqueror).toBeGreaterThanOrEqual(0);
+    expect(turn.actions.indexOf("Sawbones, Dock Hand attack")).toBeGreaterThan(conqueror);
+    expect(turn.pitched).toEqual([named(SUNKEN_TREASURE), named(LOOT_THE_HOLD)]);
   });
 
   it("plays an ally from hand when nothing can bin it", () => {
