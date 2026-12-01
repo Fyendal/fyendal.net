@@ -1257,6 +1257,14 @@ export const MIGRATIONS: Migration[] = [
       selected_badge IS NULL OR selected_badge = 'supporter'
       OR (selected_badge = 'early-tester' AND early_tester = TRUE)
     );`,
+  },  {
+    version: 74,
+    // Classic Constructed Gravy Bones joins the durable pending-practice bot ids.
+    sql: `ALTER TABLE pending_bot_starts
+      DROP CONSTRAINT IF EXISTS pending_bot_starts_bot_check;
+    ALTER TABLE pending_bot_starts
+      ADD CONSTRAINT pending_bot_starts_bot_check
+      CHECK (bot IN ('ira', 'hala', 'cindra', 'jarl', 'briar', 'bravo', 'starvo', 'kayo', 'levia', 'boltyn', 'ira-sage', 'aurora', 'dorinthea', 'fang', 'gravy'));`,
   },
 ];
 

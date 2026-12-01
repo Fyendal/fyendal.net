@@ -10,6 +10,7 @@ import { chooseBoltynIntent, chooseBoltynIntentWithTrace } from "./boltyn-policy
 import { chooseBravoIntent, chooseBravoIntentWithTrace } from "./bravo-policy.js";
 import { chooseDorintheaIntent, chooseDorintheaIntentWithTrace } from "./dorinthea-policy.js";
 import { chooseFangIntent, chooseFangIntentWithTrace } from "./fang-policy.js";
+import { chooseGravyIntent, chooseGravyIntentWithTrace } from "./gravy-policy.js";
 import { chooseKayoIntent, chooseKayoIntentWithTrace } from "./kayo-policy.js";
 import { chooseBriarIntent, chooseBriarIntentWithTrace } from "./briar-policy.js";
 import {
@@ -44,6 +45,7 @@ import {
   cindraPresentationFor,
   dorintheaSagePresentationFor,
   fangPresentationFor,
+  gravyPresentationFor,
   halaPresentationFor,
   iraPresentation,
   iraSagePresentationFor,
@@ -300,6 +302,16 @@ export const BOT_DEFINITIONS = {
     chooseIntent: chooseFangIntent,
     chooseDecision: (input) => botDecisionFromTrace(chooseFangIntentWithTrace(input)),
     presentationFor: (opponent) => fangPresentationFor(opponent),
+  }),
+  gravy: stagedDefinition({
+    id: "gravy",
+    format: "cc",
+    deckId: "bot-gravy-bones",
+    username: "Gravy Bot",
+    deckName: "Gravy Bones, Shipwrecked Looter",
+    chooseIntent: chooseGravyIntent,
+    chooseDecision: (input) => botDecisionFromTrace(chooseGravyIntentWithTrace(input)),
+    presentationFor: (opponent) => gravyPresentationFor(opponent),
   }),
 } as const satisfies Readonly<Record<BotOpponent, BotDefinition>>;
 

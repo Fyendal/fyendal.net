@@ -443,6 +443,18 @@
       "value": "Vence a Fang Bot"
     }
   ],
+  "achievements.beatgravy.description": [
+    {
+      "type": 0,
+      "value": "Derrota a Gravy Bot en una partida de práctica."
+    }
+  ],
+  "achievements.beatgravy.name": [
+    {
+      "type": 0,
+      "value": "Vence a Gravy Bot"
+    }
+  ],
   "achievements.beathala.description": [
     {
       "type": 0,
@@ -34967,6 +34979,12 @@
     {
       "type": 0,
       "value": "Un mazo tempo que ataca con dagas y reúne Fealty para completar su misión."
+    }
+  ],
+  "lobby.bot.gravy.description": [
+    {
+      "type": 0,
+      "value": "Un mazo de presencia en mesa que juega allies desde el cementerio y ataca con su tripulación."
     }
   ],
   "lobby.bot.hala.description": [

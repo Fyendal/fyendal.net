@@ -10,6 +10,7 @@ export {
   dorintheaSageMatchupForHeroName,
   dorintheaSagePresentationFor,
   fangPresentationFor,
+  gravyPresentationFor,
   halaPresentationFor,
   iraPresentation,
   iraSageMatchupForHeroName,
@@ -71,3 +72,5 @@ export { chooseDorintheaIntent, chooseDorintheaIntentWithTrace } from "./dorinth
 export type { DorintheaIntentDecision } from "./dorinthea-policy.js";
 export { chooseFangIntent, chooseFangIntentWithTrace } from "./fang-policy.js";
 export type { FangIntentDecision } from "./fang-policy.js";
+export { chooseGravyIntent, chooseGravyIntentWithTrace } from "./gravy-policy.js";
+export type { GravyIntentDecision } from "./gravy-policy.js";

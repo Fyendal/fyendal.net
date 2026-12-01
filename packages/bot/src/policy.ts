@@ -2275,11 +2275,15 @@ export function hasSmallerLethalAllyFollowup(
   );
 }
 
-const CHUM_KEY = "chum, friendly first mate|2";
-const SAWBONES_KEY = "sawbones, dock hand|2";
+export const CHUM_KEY = "chum, friendly first mate|2";
+export const SAWBONES_KEY = "sawbones, dock hand|2";
 
 export function opponentAllies(input: BotPolicyInput): CardView[] {
-  return input.view.players[1 - input.seat]!.board.filter((card) => {
+  return alliesOf(input, (1 - input.seat) as 0 | 1);
+}
+
+export function alliesOf(input: BotPolicyInput, seat: 0 | 1): CardView[] {
+  return input.view.players[seat]!.board.filter((card) => {
     const data = input.cards[card.cardId];
     return card.life !== undefined && [
       ...(data?.subtypes ?? []),

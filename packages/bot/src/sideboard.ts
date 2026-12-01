@@ -1122,3 +1122,30 @@ export function fangPresentationFor(
     deck,
   };
 }
+
+// ── Gravy Bones, Shipwrecked Looter ─────────────────────────────────────
+
+const GRAVY_BOT_DECK_ID = "bot-gravy-bones";
+
+/** One main deck for every matchup; arcane heroes get the Arcane Barrier pieces. */
+export function gravyPresentationFor(
+  opponent: BotPrepOpponent,
+  cards: Readonly<Record<string, CardData>> = cardData,
+): PresentedDeck {
+  const registered = precon(GRAVY_BOT_DECK_ID);
+  if (!registered || registered.format !== "cc" || registered.botOnly !== true) {
+    throw new Error("Gravy bot deck is not registered");
+  }
+  const classes = cards[opponent.heroId]?.classes?.map((value) => value.toLowerCase()) ?? [];
+  const arcane = classes.includes("wizard") || classes.includes("runeblade");
+  return {
+    weaponIds: [...registered.pool.weaponIds],
+    equipment: {
+      head: arcane ? "ARC155" : "ANQ005", // Nullrune Hood : Crown of Providence
+      chest: "SEA080", // Dead Threads
+      arms: "SEA125", // Gold-Baited Hook
+      legs: arcane ? "SGB009" : "ARC154", // Scuttle Toes : Mage Master Boots
+    },
+    deck: [...registered.pool.deck],
+  };
+}

@@ -1224,5 +1224,49 @@
                 "SUP260", "SUP260"
             ]
         }
+    },
+    "_comment_bot_gravy":"Gravy Bones ally list",
+    "bot-gravy-bones": {
+        "name": "Gravy Bones, Shipwrecked Looter",
+        "format": "cc",
+        "botOnly": true,
+        "pool": {
+            "heroId": "SEA043",
+            "weaponIds": ["GEM037"],
+            "equipmentPool": ["ANQ005", "SEA080", "SEA125", "ARC154", "MPG113", "ARC155", "SGB009"],
+            "deck": [
+                "PEN169", "PEN169",
+                "FAB355", "FAB355", "FAB355",
+                "SEA262", "SEA262",
+                "SEA050", "SEA050", "SEA050",
+                "SEA131",
+                "MST193", "MST193", "MST193",
+                "SEA000",
+                "SEA077", "SEA077", "SEA077",
+                "SEA264", "SEA264", "SEA264",
+                "SEA079", "SEA079",
+                "GEM051", "GEM051", "GEM051",
+                "SGB021", "SGB021",
+                "AGB026", "AGB026", "AGB026",
+                "SEA048", "SEA048", "SEA048",
+                "ARC000",
+                "MPG128", "MPG128",
+                "SEA049", "SEA049",
+                "SGB022", "SGB022", "SGB022",
+                "SGB023", "SGB023", "SGB023",
+                "WTR161", "WTR161",
+                "GEM084", "GEM084", "GEM084",
+                "SGB024", "SGB024", "SGB024",
+                "SEA145", "SEA145", "SEA145",
+                "SGB025", "SGB025", "SGB025",
+                "SEA133", "SEA133", "SEA133",
+                "SEA132", "SEA132", "SEA132"
+            ],
+            "sideboard": [
+                "SEA047", "SEA047", "SEA047",
+                "SEA061", "SEA061",
+                "SEA052", "SEA052"
+            ]
+        }
     }
 }

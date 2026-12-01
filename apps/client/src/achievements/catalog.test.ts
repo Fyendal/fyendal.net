@@ -12,4 +12,5 @@ it("lists every active achievement and hides retired Starvo", () => {
   expect(listed).toContain("beat-aurora");
   expect(listed).toContain("beat-dorinthea");
   expect(listed).toContain("beat-fang");
+  expect(listed).toContain("beat-gravy");
 });

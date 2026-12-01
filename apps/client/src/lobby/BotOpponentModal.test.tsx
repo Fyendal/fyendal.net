@@ -4,14 +4,17 @@ import { TestI18nProvider } from "../i18n/TestI18nProvider.js";
 import { BOT_MATCHMAKING_PREFERENCE_STORAGE_KEY, BOT_SHOW_BANNED_STORAGE_KEY } from "../storage.js";
 import type { StoreState } from "../store/types.js";
 
+const botModalStore = vi.hoisted(() => ({ state: { betaTester: false } as StoreState }));
+
 vi.mock("../store.js", () => ({
-  useStore: (selector: (state: StoreState) => unknown) => selector({ betaTester: false } as StoreState),
+  useStore: (selector: (state: StoreState) => unknown) => selector(botModalStore.state),
 }));
 
 import { BotOpponentModal } from "./BotOpponentModal.js";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  botModalStore.state = { betaTester: false } as StoreState;
 });
 
 describe("BotOpponentModal", () => {
@@ -55,6 +58,25 @@ describe("BotOpponentModal", () => {
     expect(html).toContain('class="bot-deck-type bot-deck-type-aggro">Aggro</span>');
     // Deck-type chips are text only; the dialog's close icon is the sole decoration.
     expect(html.match(/aria-hidden="true"/g)).toHaveLength(1);
+  });
+
+  it("lists beta-only Gravy Bones first for beta testers and hides it from other players", () => {
+    const hidden = renderToStaticMarkup(
+      <TestI18nProvider>
+        <BotOpponentModal format="cc" onSelect={vi.fn()} onClose={vi.fn()} />
+      </TestI18nProvider>,
+    );
+    expect(hidden).not.toContain("Shipwrecked Looter");
+
+    botModalStore.state = { betaTester: true } as StoreState;
+    const html = renderToStaticMarkup(
+      <TestI18nProvider>
+        <BotOpponentModal format="cc" onSelect={vi.fn()} onClose={vi.fn()} />
+      </TestI18nProvider>,
+    );
+    expect(html).toContain("Shipwrecked Looter");
+    expect(html).toContain("A board state deck that plays allies from the graveyard and attacks with his crew.");
+    expect(html.indexOf("Shipwrecked Looter")).toBeLessThan(html.indexOf("Dracai of Blades"));
   });
 
   it("lists Fang first with the only New ribbon", () => {

@@ -32,6 +32,16 @@ type DeckType = "beginner" | "midrange" | "aggro" | "elemental" | "guardian" | "
 const BOTS: Readonly<Record<Format, readonly BotOption[]>> = {
   cc: [
     {
+      id: "gravy",
+      name: "Gravy Bones",
+      title: "Shipwrecked Looter",
+      heroName: "Gravy Bones, Shipwrecked Looter",
+      deckId: "bot-gravy-bones",
+      deckType: "midrange",
+      descriptionId: "lobby.bot.gravy.description",
+      isNew: true,
+    },
+    {
       id: "fang",
       name: "Fang",
       title: "Dracai of Blades",

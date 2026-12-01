@@ -47,9 +47,9 @@ describe("Classic Constructed shared decks", () => {
     ]);
   });
 
-  it("registers complete 60-card pools containing only implemented cards", () => {
+  it("registers complete pools of at least 60 cards containing only implemented cards", () => {
     for (const deck of precons.filter((candidate) => candidate.format === "cc")) {
-      expect(deck.pool.deck, `${deck.id} main deck`).toHaveLength(60);
+      expect(deck.pool.deck.length, `${deck.id} main deck`).toBeGreaterThanOrEqual(60);
       expect(cardData[deck.pool.heroId]?.types, `${deck.id} hero`).toContain("hero");
       for (const id of [
         ...deck.pool.weaponIds,
@@ -218,6 +218,25 @@ describe("Classic Constructed shared decks", () => {
     }
     const blue = pool.deck.filter((id) => cardData[id]!.pitch === 3);
     expect(blue).toHaveLength(15);
+  });
+
+  it("keeps the complete Gravy Bones pool internal, legal and implemented", () => {
+    const gravy = precon("bot-gravy-bones");
+    expect(gravy).toMatchObject({ name: "Gravy Bones, Shipwrecked Looter", format: "cc", botOnly: true });
+    expect(preconsForFormat("cc").map((deck) => deck.id)).not.toContain("bot-gravy-bones");
+    const pool = gravy!.pool;
+    expect(pool.heroId).toBe("SEA043");
+    expect(pool.weaponIds).toEqual(["GEM037"]);
+    expect(pool.deck).toHaveLength(65);
+    expect(pool.sideboard).toHaveLength(7);
+    expect(pool.equipmentPool).toHaveLength(7);
+    expect(formatLegalityIssues(cardData, pool, "cc")).toEqual([]);
+    for (const id of [...pool.weaponIds, ...pool.equipmentPool, ...pool.deck, ...pool.sideboard!]) {
+      expect(cardData[id], id).toBeTruthy();
+      expect(isImplemented(cardData[id]!), id).toBe(true);
+    }
+    const allies = pool.deck.filter((id) => cardData[id]!.subtypes?.includes("ally"));
+    expect(allies).toHaveLength(13);
   });
 
   it("registers the open-pool Starvo boss only for the practice bot", () => {

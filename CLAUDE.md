@@ -118,6 +118,10 @@ Hand valuation:
   `horizonDamage`), or holding would always win.
 - `responseLossWeight` is a per-hero play-style bias on losing next turn's
   offense when blocking; 1 is neutral.
+- Own allies (`gravy-allies.ts`): a standing ally is worth
+  `min(killCost, offense / (1 − δ))` with δ the horizon factor; a replayable
+  graveyard ally is worth that net of its replay cost, each extra one deferred
+  a turn; discarding a Watery Grave ally loses nothing.
 
 ## Conventions
 

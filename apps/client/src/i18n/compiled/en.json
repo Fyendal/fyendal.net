@@ -443,6 +443,18 @@
       "value": "Beat Fang Bot"
     }
   ],
+  "achievements.beatgravy.description": [
+    {
+      "type": 0,
+      "value": "Defeat Gravy Bot in a practice game."
+    }
+  ],
+  "achievements.beatgravy.name": [
+    {
+      "type": 0,
+      "value": "Beat Gravy Bot"
+    }
+  ],
   "achievements.beathala.description": [
     {
       "type": 0,
@@ -34071,6 +34083,12 @@
     {
       "type": 0,
       "value": "A tempo deck that swings daggers and collects Fealty to finish his quest."
+    }
+  ],
+  "lobby.bot.gravy.description": [
+    {
+      "type": 0,
+      "value": "A board state deck that plays allies from the graveyard and attacks with his crew."
     }
   ],
   "lobby.bot.hala.description": [

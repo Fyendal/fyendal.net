@@ -25,10 +25,10 @@ export type SolverCardKind =
   | "equipment"
   | "other";
 
-/** `banish`: a card playable from the banished zone this turn only. It cannot
- * be pitched and has no leftover value. `ability`: a hero activated ability,
- * modelled like an equipment activation that is not consumed. */
-export type SolverZone = "hand" | "arsenal" | "banish" | "weapon" | "equipment" | "ability";
+/** `banish` and `graveyard`: a card playable from that zone this turn only. It
+ * cannot be pitched and has no leftover value. `ability`: a hero activated
+ * ability, modelled like an equipment activation that is not consumed. */
+export type SolverZone = "hand" | "arsenal" | "banish" | "graveyard" | "weapon" | "equipment" | "ability";
 
 export type SolverFlags = Readonly<Record<string, number>>;
 
@@ -135,6 +135,9 @@ export interface SolverConfig {
   /** Safety cap on explored states; the search is exact below it. */
   maxStates?: number;
 }
+
+/** Sources fit one bitmask. */
+export const MAX_SOLVER_SOURCES = 30;
 
 /** Power assumed for the attack an attack reaction joins. */
 const REACTION_TARGET_POWER = 4;
@@ -273,7 +276,9 @@ export class HandSolver {
   private states = 0;
 
   constructor(cards: readonly SolverCard[], config: SolverConfig = {}) {
-    if (cards.length > 30) throw new Error("hand solver supports at most 30 sources");
+    if (cards.length > MAX_SOLVER_SOURCES) {
+      throw new Error(`hand solver supports at most ${MAX_SOLVER_SOURCES} sources`);
+    }
     this.cards = cards;
     this.startResources = config.startResources ?? 0;
     this.startActionPoints = config.startActionPoints ?? 1;

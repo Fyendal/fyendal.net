@@ -1,0 +1,518 @@
+import type { CardData, CardView } from "@fyendal/shared";
+import { hasType } from "@fyendal/shared";
+import { DEFAULT_DRAW_VALUE, hasStaticGoAgain } from "./card-ev.js";
+import {
+  abilitySource,
+  cardTraits,
+  solverCard,
+  type HeroSolverRules,
+  type ModelContext,
+  type SolverCardPatch,
+} from "./card-model.js";
+import { unseenCounts } from "./deck-knowledge.js";
+import {
+  allyAccessValue,
+  allyAttackCost,
+  allyOffense,
+  enteringAllyValue,
+  goldTokens,
+  hasWateryGrave,
+  isAllyCard,
+  isWateryAlly,
+  killCost,
+  replayableAllies,
+  TURN_DEFERRAL,
+} from "./gravy-allies.js";
+import {
+  MAX_SOLVER_SOURCES,
+  type PendingEffect,
+  type SolverCard,
+  type SolverEffect,
+  type SolverView,
+} from "./hand-solver.js";
+import {
+  alliesOf,
+  allyLethalThreshold,
+  CHUM_KEY,
+  functionalKey,
+  SAWBONES_KEY,
+  shouldPreserveOpeningHand,
+  type BotPolicyInput,
+} from "./policy.js";
+
+const named = (data: CardData | undefined): string => data?.name.trim().toLowerCase() ?? "";
+
+/** A Gold token spends as a loot or a two-resource draw: about half a card. */
+const GOLD_VALUE = DEFAULT_DRAW_VALUE / 2;
+/** On hit, Loot the Hold strips a card from the opponent's hand. */
+const LOOT_THE_HOLD_DISCARD = 1.5;
+/** Value of the Mage Master Boots spent by their activation. */
+const BOOTS_CONSUME = 0.5;
+/** Graveyard allies modelled per solve; Gravy replays about one a turn. */
+const GRAVEYARD_SOURCES = 2;
+/** An ally the opponent would rather kill still threatens part of its attack. */
+const DOOMED_ALLY_SHARE = 0.5;
+
+/** Last turn that still counts as early for Call to the Grave. */
+const EARLY_TURNS = 4;
+const GOLDKISS_RUM_ID = "SEA245";
+
+const MODELLED_EQUIPMENT = new Set(["mage master boots", "dead threads"]);
+
+/** Attacks that also bin a card, so they still feed the graveyard on a held opening turn. */
+const OUTLET_ATTACKS = new Set(["jittery bones", "golden tipple"]);
+
+/** Ids for solver-only sources: an ally's attack after it enters, and the
+ * ally Call to the Grave puts into the graveyard. */
+export const TUTOR_SOURCE_ID = -1;
+const ENTERING_ATTACK_OFFSET = -100_000;
+function allyAttackSourceId(instanceId: number): number {
+  return ENTERING_ATTACK_OFFSET - instanceId;
+}
+export function isEnteringAllyAttack(instanceId: number): boolean {
+  return instanceId <= ENTERING_ATTACK_OFFSET;
+}
+
+const isAllyAttack = (card: SolverCard, view: SolverView): boolean =>
+  card.zone === "ability" && card.kind === "attack" && view.hasTrait(card, "ally");
+const isAllyPlay = (card: SolverCard): boolean =>
+  card.zone !== "ability" && card.kind === "action" && card.traits.includes("ally");
+
+/** The ally Call to the Grave fetches. Early, the deck's two best: Chum when
+ * this turn can pay for it, otherwise Sawbones. Later, whichever remaining
+ * ally is worth most from the graveyard. */
+export function callToTheGraveTarget(input: BotPolicyInput, deckCardIds?: readonly string[]): string | undefined {
+  const remaining = deckCardIds ?? [...(unseenCounts(input, "own") ?? new Map<string, number>()).keys()];
+  const allies = [...new Set(remaining)].filter((cardId) => isWateryAlly(input.cards[cardId]));
+  if (allies.length === 0) return undefined;
+  const byKey = (key: string) => allies.find((cardId) => functionalKey(input.cards[cardId]) === key);
+  const chum = byKey(CHUM_KEY);
+  const sawbones = byKey(SAWBONES_KEY);
+  if (earlyGame(input)) {
+    if (chum && canAffordChum(input, input.cards[chum]!.cost ?? 0)) return chum;
+    if (sawbones) return sawbones;
+    if (chum) return chum;
+  }
+  return allies.sort((left, right) =>
+    allyAccessValue(input.cards[right]!, input) - allyAccessValue(input.cards[left]!, input)
+  )[0];
+}
+
+/** The first few turns, or no ally standing and none replayable yet. */
+export function earlyGame(input: BotPolicyInput): boolean {
+  return input.view.turn <= EARLY_TURNS ||
+    (alliesOf(input, input.seat).length === 0 && replayableAllies(input).length === 0);
+}
+
+/** Resources this turn can still raise for Chum (Give No Quarter takes three off). */
+function canAffordChum(input: BotPolicyInput, printedCost: number): boolean {
+  const me = input.view.players[input.seat]!;
+  const giveNoQuarter = me.hand.some((card) => named(input.cards[card.cardId]) === "give no quarter") ||
+    input.view.ongoing.some((effect) =>
+      effect.seat === input.seat && named(input.cards[effect.cardId]) === "give no quarter"
+    );
+  const cost = Math.max(0, printedCost - (giveNoQuarter ? 3 : 0));
+  // A Call to the Grave still in hand is the card being played, not a pitch.
+  const call = me.hand.find((card) => named(input.cards[card.cardId]) === "call to the grave");
+  const pitch = me.hand.reduce((total, card) =>
+    card === call ? total : total + Number(input.cards[card.cardId]?.pitch ?? 0), 0);
+  // The fetched ally itself readies Dead Threads.
+  const deadThreads = Object.values(me.equipment).some((piece) =>
+    piece && piece.tapped !== true && named(input.cards[piece.cardId]) === "dead threads"
+  ) ? 1 : 0;
+  return me.resources + pitch + deadThreads >= cost;
+}
+
+function compassEquipped(input: BotPolicyInput): boolean {
+  return input.view.players[input.seat]!.weapons.some((weapon) =>
+    named(input.cards[weapon.cardId]) === "compass of sunken depths"
+  );
+}
+
+/** Share of the bot's unseen cards that pass `test`. */
+function ownDeckShare(input: BotPolicyInput, test: (data: CardData) => boolean): number {
+  const counts = unseenCounts(input, "own");
+  if (!counts) return 0;
+  let hits = 0;
+  let total = 0;
+  for (const [cardId, count] of counts) {
+    total += count;
+    if (input.cards[cardId] && test(input.cards[cardId]!)) hits += count;
+  }
+  return total > 0 ? hits / total : 0;
+}
+
+function averageOwnPitch(input: BotPolicyInput): number {
+  const counts = unseenCounts(input, "own");
+  if (!counts) return 2;
+  let pitch = 0;
+  let total = 0;
+  for (const [cardId, count] of counts) {
+    total += count;
+    pitch += Number(input.cards[cardId]?.pitch ?? 0) * count;
+  }
+  return total > 0 ? pitch / total : 2;
+}
+
+/**
+ * Hand-value rules for Gravy Bones. Allies are solver sources twice: the
+ * card that enters the arena (worth its board value) and its attack, which
+ * the entering card unlocks. Board allies attack as persistent sources;
+ * face-up graveyard allies play once a blue card has reached the graveyard.
+ * Discard outlets let a hand ally take the graveyard route for Compass's go again.
+ */
+export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
+  const me = input.view.players[input.seat]!;
+  const wateryIds = new Set(Object.keys(input.cards).filter((cardId) => hasWateryGrave(input.cards[cardId])));
+  const compass = compassEquipped(input);
+  const yellowShare = ownDeckShare(input, (data) => data.pitch === 2);
+  const allyShare = ownDeckShare(input, (data) => isWateryAlly(data));
+  const deckAllies = [...(unseenCounts(input, "own")?.keys() ?? [])]
+    .filter((cardId) => isWateryAlly(input.cards[cardId]));
+  const meanAllyAccess = deckAllies.length === 0 ? 0 :
+    deckAllies.reduce((total, cardId) => total + allyAccessValue(input.cards[cardId]!, input), 0) / deckAllies.length;
+  const rabblePower = averageOwnPitch(input);
+  // Going first, Gravy holds its plain attacks and spends the turn on allies.
+  const holdAttacks = shouldPreserveOpeningHand(input);
+  // The ally Call to the Grave fetches stays replayable even when not played this turn.
+  const callTarget = [...me.hand, ...me.arsenal].some((card) => named(input.cards[card.cardId]) === "call to the grave")
+    ? callToTheGraveTarget(input)
+    : undefined;
+  const tutorStake = callTarget
+    ? allyAccessValue(input.cards[callTarget]!, input) * TURN_DEFERRAL ** replayableAllies(input).length
+    : 0;
+  const heldWatery = (view: SolverView, except?: number) =>
+    view.held.some((card) => card.instanceId !== except && wateryIds.has(card.cardId) && card.traits.includes("ally"));
+  const binsAlly = (view: SolverView, except?: number): Record<string, number> =>
+    heldWatery(view, except) ? { allyGrave: 1 } : {};
+  const heldYellow = (view: SolverView, except: number) =>
+    view.held.some((card) => card.instanceId !== except && card.pitch === 2);
+  /** A loot or discard outlet: a fresh draw, free when it bins a Watery Grave ally. */
+  const outletValue = (view: SolverView, except: number): number => heldWatery(view, except) ? DEFAULT_DRAW_VALUE : 0;
+  const compassRoute = (view: SolverView) => compass && view.flag("compass") === 0 && view.flag("blueGrave") > 0;
+  // Goldkiss Rum gives the next action go again, card or ability; Mage
+  // Master Boots give it to the next non-attack action card.
+  const rumReady = (view: SolverView) => view.flag("rum") > 0;
+  const bootsReady = (view: SolverView) => view.flag("boots") > 0;
+  const spendRum = (view: SolverView): Record<string, number> => rumReady(view) ? { rum: 0 } : {};
+  const spendBoth = (view: SolverView): Record<string, number> =>
+    ({ ...spendRum(view), ...(bootsReady(view) ? { boots: 0 } : {}) });
+
+  // Entered allies of one card wait under a shared count, so every attack
+  // source for that card is interchangeable (the solver prunes twins).
+  const readyFlag = (cardId: string) => `ready:${cardId}`;
+
+  /** `entering`: an ally that must enter this turn before it can attack. */
+  function allyAttack(card: CardView, data: CardData, instanceId: number, entering = false, share = 1): SolverCard {
+    const power = (card.attack ?? data.attack ?? 0) * share;
+    const ready = readyFlag(card.cardId);
+    return abilitySource({
+      instanceId,
+      cardId: card.cardId,
+      name: `${data.name} attack`,
+      cost: allyAttackCost(data),
+      kind: "attack",
+      speed: undefined,
+      power,
+      traits: cardTraits(data, card),
+      goAgainIn: rumReady,
+      after: (view) => ({ flags: { ...spendRum(view), ...(entering ? { [ready]: view.flag(ready) - 1 } : {}) } }),
+      ...(entering ? { canPlay: (view: SolverView) => view.flag(ready) > 0 } : {}),
+    });
+  }
+
+  function allyPatch(data: CardData, card: CardView, fromGraveyard: boolean, consume: number): SolverCardPatch {
+    const ready = readyFlag(card.cardId);
+    const route = (view: SolverView) => fromGraveyard
+      ? compassRoute(view)
+      : compassRoute(view) && view.flag("discards") > 0;
+    return {
+      kind: "action",
+      goAgain: false,
+      goAgainIn: (view) => route(view) || rumReady(view) || bootsReady(view),
+      ...(fromGraveyard ? { canPlay: (view: SolverView) => view.flag("blueGrave") > 0 } : {}),
+      bonusIn: () => enteringAllyValue(data, input),
+      consumeCost: consume,
+      after: (view) => ({
+        flags: {
+          [ready]: view.flag(ready) + 1,
+          alliesPlayed: view.flag("alliesPlayed") + 1,
+          ...spendBoth(view),
+          ...(route(view) ? { compass: 1, ...(fromGraveyard ? {} : { discards: view.flag("discards") - 1 }) } : {}),
+        },
+      }),
+      uses: { alternative: allyAccessValue(data, input) },
+    };
+  }
+
+  const pending = (
+    card: CardView,
+    index: number,
+    effect: Omit<PendingEffect, "key" | "uses"> & { uses?: number },
+  ): PendingEffect => ({ key: `${card.cardId}#${card.instanceId}.${index}`, uses: 1, ...effect });
+
+  return {
+    name: "gravy",
+    trackedTraits: [],
+    startFlags(observed, nextTurn) {
+      const view = observed.view;
+      const self = view.players[observed.seat]!;
+      const flags: Record<string, number> = {
+        gold: goldTokens(observed).length,
+        rumTokens: self.board.filter((token) => named(observed.cards[token.cardId]) === "goldkiss rum").length,
+        pitchBlue: nextTurn ? 0 : self.pitch.filter((pitched) => observed.cards[pitched.cardId]?.pitch === 3).length,
+      };
+      if (!nextTurn) {
+        const permitted = self.graveyard.some((card) => card.playableFromSourceCardId !== undefined);
+        // A blue attack on the open chain reaches the graveyard when it closes.
+        const blueOnChain = view.chain.some((link) =>
+          link.attackingCard.owner === observed.seat && observed.cards[link.attackingCard.cardId]?.pitch === 3
+        );
+        if (permitted || blueOnChain) flags.blueGrave = 1;
+        if (self.heroTapped) flags.heroTap = 1;
+        if (view.turnFacts?.players[observed.seat]?.playedSubtypes.includes("ally")) {
+          flags.compass = 1;
+          flags.alliesPlayed = 1;
+        }
+        // The projection omits Gravy's own turn flags; clean action decisions carry the snapshot.
+        const own = observed.state?.players[observed.seat]?.flags;
+        if (own) {
+          if (own.blueToGraveyard === true) flags.blueGrave = 1;
+          flags.compass = own.compassGoAgain === true ? 1 : 0;
+          if (own.nextActionGoAgain === true) flags.rum = 1;
+          if (own.nextNonAttackActionCardGoAgain === true) flags.boots = 1;
+          if (own["graveSubtype:ally"] === true) flags.allyGrave = 1;
+        }
+      }
+      return flags;
+    },
+    card(data, card) {
+      const patch: SolverCardPatch = {};
+      const blue = data.pitch === 3;
+      const afters: ((view: SolverView) => SolverEffect | undefined)[] = [];
+      if (blue) {
+        afters.push(() => ({ flags: { blueGrave: 1 } }));
+        patch.onPitch = (view) => ({ flags: { pitchBlue: view.flag("pitchBlue") + 1 } });
+      }
+      if (isAllyCard(data)) return allyPatch(data, card, false, 0);
+      if (holdAttacks && data.subtypes?.includes("attack") && !OUTLET_ATTACKS.has(named(data))) {
+        patch.canPlay = () => false;
+      }
+      switch (named(data)) {
+        case "avast ye!":
+          patch.replaceAfter = true;
+          afters.push(() => ({
+            pending: [pending(card, 0, { grantsGoAgain: true, onHit: GOLD_VALUE, appliesTo: isAllyAttack })],
+          }));
+          break;
+        case "loot the hold":
+          patch.replaceAfter = true;
+          afters.push(() => ({
+            pending: [pending(card, 0, { onHit: LOOT_THE_HOLD_DISCARD + GOLD_VALUE, appliesTo: isAllyAttack })],
+          }));
+          break;
+        case "prismatic leyline": {
+          patch.replaceAfter = true;
+          const colors = [["red", 1], ["yellow", 2], ["blue", 3]] as const;
+          afters.push(() => ({
+            pending: colors.map(([color, power], index) =>
+              pending(card, index, {
+                power,
+                appliesTo: (target, view) => target.kind === "attack" && view.hasTrait(target, color),
+              })
+            ),
+          }));
+          break;
+        }
+        case "give no quarter":
+          patch.replaceAfter = true;
+          afters.push(() => ({
+            pending: [pending(card, 0, { uses: 2, costReduction: 3, scope: "card", appliesTo: isAllyPlay })],
+          }));
+          break;
+        case "cheating scoundrel":
+          patch.replaceAfter = true;
+          afters.push(() => ({
+            pending: [pending(card, 0, {
+              power: 3,
+              appliesTo: (target) => target.kind === "attack" && target.zone !== "ability",
+            })],
+          }));
+          break;
+        case "conqueror of the high seas":
+          patch.goAgainIn = (view) => view.flag("pitchBlue") >= 2;
+          patch.powerIn = (view) => (card.attack ?? data.attack ?? 0) + (view.flag("pitchBlue") >= 2 ? 1 : 0);
+          break;
+        case "murderous rabble":
+          patch.power = rabblePower;
+          patch.uses = { power: rabblePower };
+          break;
+        case "call to the grave":
+          patch.bonusIn = () => tutorStake;
+          afters.push(() => ({ flags: { tutor: 1, ...(callTarget ? { allyGrave: 1 } : {}) } }));
+          break;
+        case "jittery bones":
+          patch.goAgainIn = (view) => heldWatery(view, card.instanceId);
+          afters.push((view) => heldWatery(view, card.instanceId)
+            ? { flags: { discards: view.flag("discards") + 1, allyGrave: 1 } }
+            : undefined);
+          break;
+        case "portside exchange":
+          patch.bonusIn = (view) =>
+            outletValue(view, card.instanceId) + (heldYellow(view, card.instanceId) ? GOLD_VALUE : 0);
+          afters.push((view) => ({
+            flags: { discards: view.flag("discards") + 1, ...binsAlly(view, card.instanceId) },
+          }));
+          break;
+        case "golden tipple":
+          patch.bonusIn = (view) =>
+            heldYellow(view, card.instanceId) ? outletValue(view, card.instanceId) + GOLD_VALUE : 0;
+          afters.push((view) => heldWatery(view, card.instanceId)
+            ? { flags: { discards: view.flag("discards") + 1, allyGrave: 1 } }
+            : undefined);
+          break;
+        case "chart the high seas":
+          // Two cards milled: yellows make Gold, allies stay replayable.
+          patch.bonusIn = () => 2 * (yellowShare * GOLD_VALUE + allyShare * meanAllyAccess * TURN_DEFERRAL);
+          break;
+        case "tip the barkeep":
+          afters.push((view) => ({ flags: { rumTokens: view.flag("rumTokens") + 1 } }));
+          break;
+        case "loan shark":
+          patch.bonusIn = () => 2 * GOLD_VALUE;
+          break;
+      }
+      if (hasType(data, "action")) {
+        const attack = data.subtypes?.includes("attack") === true;
+        const printed = hasStaticGoAgain(data);
+        const own = patch.goAgainIn;
+        patch.goAgainIn = (view) => (own ? own(view) : printed) || rumReady(view) || (!attack && bootsReady(view));
+        afters.push((view) => ({ flags: attack ? spendRum(view) : spendBoth(view) }));
+      }
+      if (afters.length > 0) {
+        patch.after = (view) => afters.reduce<SolverEffect | undefined>((merged, next) => {
+          const effect = next(view);
+          if (!merged) return effect;
+          if (!effect) return merged;
+          return {
+            flags: { ...(merged.flags ?? {}), ...(effect.flags ?? {}) },
+            pending: [...(merged.pending ?? []), ...(effect.pending ?? [])],
+          };
+        }, undefined);
+      }
+      return patch;
+    },
+    equipment(data, card) {
+      if (named(data) === "dead threads") {
+        return {
+          kind: "equipment",
+          speed: "instant",
+          cost: 0,
+          goAgain: false,
+          canPlay: (view) => card.tapped !== true && view.flag("allyGrave") > 0,
+          after: () => ({ resources: 1 }),
+        };
+      }
+      if (named(data) !== "mage master boots") return undefined;
+      return {
+        kind: "equipment",
+        speed: "action",
+        cost: 1,
+        goAgain: true,
+        consumeCost: BOOTS_CONSUME,
+        // Saved for a second ally: Compass already readies the first.
+        canPlay: (view) => view.flag("alliesPlayed") >= 1,
+        after: () => ({ flags: { boots: 1 } }),
+      };
+    },
+    abilities(context: ModelContext, nextTurn: boolean) {
+      const sources: SolverCard[] = [];
+      const allies = alliesOf(input, input.seat);
+      for (const ally of allies) {
+        const data = input.cards[ally.cardId];
+        if (!data) continue;
+        if (nextTurn) {
+          // The opponent kills an ally whose attacks would cost them more than the kill.
+          const doomed = killCost(allyLethalThreshold(ally, input), input) < allyOffense(data) / (1 - TURN_DEFERRAL);
+          sources.push(allyAttack(ally, data, ally.instanceId, false, doomed ? DOOMED_ALLY_SHARE : 1));
+        } else if (ally.tapped !== true) {
+          sources.push(allyAttack(ally, data, ally.instanceId));
+        }
+      }
+      for (const card of [...me.hand, ...me.arsenal]) {
+        const data = input.cards[card.cardId];
+        if (isAllyCard(data)) sources.push(allyAttack(card, data!, allyAttackSourceId(card.instanceId), true));
+      }
+      if (!nextTurn) {
+        replayableAllies(input).slice(0, GRAVEYARD_SOURCES).forEach((card, rank) => {
+          const data = input.cards[card.cardId]!;
+          const base = solverCard(card, "graveyard", context);
+          if (!base) return;
+          const consume = allyAccessValue(data, input) * TURN_DEFERRAL ** rank;
+          const { uses: _uses, ...patch } = allyPatch(data, card, true, consume);
+          sources.push({ ...base, ...patch } as SolverCard);
+          sources.push(allyAttack(card, data, allyAttackSourceId(card.instanceId), true));
+        });
+        if (callTarget) {
+          const data = input.cards[callTarget]!;
+          const tutored: CardView = { instanceId: TUTOR_SOURCE_ID, cardId: callTarget, owner: input.seat };
+          const base = solverCard(tutored, "graveyard", context);
+          if (base) {
+            const { uses: _uses, ...patch } = allyPatch(data, tutored, true, tutorStake);
+            sources.push({
+              ...base,
+              ...patch,
+              canPlay: (view: SolverView) => view.flag("tutor") > 0 && view.flag("blueGrave") > 0,
+            } as SolverCard);
+            sources.push(allyAttack(tutored, data, allyAttackSourceId(TUTOR_SOURCE_ID), true));
+          }
+        }
+      }
+      const gold = goldTokens(input)[0];
+      if (gold) {
+        sources.push(abilitySource({
+          instanceId: me.heroInstanceId,
+          cardId: me.heroCardId,
+          name: "Gravy Bones loot",
+          cost: 0,
+          speed: "instant",
+          consumeCost: GOLD_VALUE,
+          canPlay: (view) => view.flag("gold") > 0 && view.flag("heroTap") === 0,
+          bonusIn: (view) => heldWatery(view) ? DEFAULT_DRAW_VALUE : DEFAULT_DRAW_VALUE / 2,
+          after: (view) => ({
+            flags: { gold: view.flag("gold") - 1, heroTap: 1, discards: view.flag("discards") + 1, ...binsAlly(view) },
+          }),
+        }));
+        sources.push(abilitySource({
+          instanceId: gold.instanceId,
+          cardId: gold.cardId,
+          name: "Gold",
+          cost: 2,
+          goAgain: true,
+          consumeCost: GOLD_VALUE,
+          canPlay: (view) => view.flag("gold") > 0,
+          bonusIn: () => DEFAULT_DRAW_VALUE,
+          after: (view) => ({ flags: { gold: view.flag("gold") - 1 } }),
+        }));
+      }
+      const rum = me.board.find((token) => named(input.cards[token.cardId]) === "goldkiss rum");
+      const tip = [...me.hand, ...me.arsenal].some((card) => named(input.cards[card.cardId]) === "tip the barkeep");
+      if (rum || tip) {
+        sources.push(abilitySource({
+          instanceId: rum?.instanceId ?? -2,
+          cardId: rum?.cardId ?? GOLDKISS_RUM_ID,
+          name: "Goldkiss Rum",
+          cost: 0,
+          speed: "instant",
+          canPlay: (view) => view.flag("rumTokens") > 0 && view.flag("heroTap") === 0 && view.flag("rum") === 0,
+          after: (view) => ({ flags: { rumTokens: view.flag("rumTokens") - 1, rum: 1, heroTap: 1 } }),
+        }));
+      }
+      const equipment = Object.values(me.equipment).filter((piece) =>
+        MODELLED_EQUIPMENT.has(named(input.cards[piece?.cardId ?? ""]))
+      ).length;
+      const fixed = me.hand.length + me.arsenal.length + me.weapons.length + equipment;
+      return sources.slice(0, Math.max(0, MAX_SOLVER_SOURCES - fixed));
+    },
+  };
+}
