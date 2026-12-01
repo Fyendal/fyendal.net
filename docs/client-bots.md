@@ -15,6 +15,13 @@ current-turn statistics. They reveal deck composition and bot hidden cards to
 the human participant, but are never delivered to spectators, stored in browser
 storage, recorded in replays, or included in cross-instance events.
 
+The worker keeps one piece of game knowledge between tasks: the bot's own deck
+top after an effect showed it (Compass of Sunken Depths). `deck-top-memory.ts`
+drops it when the turn or deck size changes or another decision offers the
+card, and policies read it as `knownDeckTop`; the planner keeps that card on
+top of its re-sorted deck. A reloaded worker, or the server fallback, plays
+without it.
+
 The server authenticates each submission in the room transaction, checks bot
 priority and the expected room version, and applies only its intent. Commands
 use the existing durable deduplication mechanism. Bot-room tabs from the owning

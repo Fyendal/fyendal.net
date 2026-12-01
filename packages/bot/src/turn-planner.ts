@@ -107,6 +107,7 @@ export interface TurnPlannerRoot {
   deckIds: ReadonlySet<number>;
   cards: BotPolicyInput["cards"];
   decklists: BotPolicyInput["decklists"];
+  knownDeckTop?: BotPolicyInput["knownDeckTop"];
 }
 
 /** Damage-equivalent blocking value of root equipment spent by this line. */
@@ -465,12 +466,15 @@ function applySimulationIntent(
 }
 
 function observation(state: GameState, root: TurnPlannerRoot, publicGameId: string): BotPolicyInput {
+  const top = root.knownDeckTop;
+  const stillTop = top !== undefined && state.players[root.seat].deck[0]?.instanceId === top.instanceId;
   return reserveLethalUpkeep({
     seat: root.seat,
     view: projectStateFor(state, root.seat, publicGameId),
     legal: legalIntents(state, root.seat),
     cards: root.cards,
     ...(root.decklists ? { decklists: root.decklists } : {}),
+    ...(stillTop ? { knownDeckTop: top } : {}),
   });
 }
 
@@ -937,6 +941,9 @@ export function planTurn<Evaluation extends TurnEvaluation>(
   const simulation = cloneStateForBotSimulation(input.state, input.view.gameId);
   const me = input.view.players[input.seat];
   const deck = simulation.players[input.seat].deck;
+  // The one deck position the bot has seen keeps its place.
+  const knownIndex = deck.findIndex((card) => card.instanceId === input.knownDeckTop?.instanceId);
+  if (knownIndex > 0) deck.unshift(...deck.splice(knownIndex, 1));
   const root: TurnPlannerRoot = {
     seat: input.seat,
     turn: simulation.turn,
@@ -953,6 +960,7 @@ export function planTurn<Evaluation extends TurnEvaluation>(
     deckIds: new Set(deck.map((card) => card.instanceId)),
     cards: input.cards,
     decklists: input.decklists,
+    ...(knownIndex >= 0 && input.knownDeckTop ? { knownDeckTop: input.knownDeckTop } : {}),
   };
   const context: SearchContext<Evaluation> = {
     root,

@@ -4,6 +4,7 @@ import { DEFAULT_DRAW_VALUE, hasStaticGoAgain } from "./card-ev.js";
 import {
   abilitySource,
   cardTraits,
+  combineEffects,
   solverCard,
   type HeroSolverRules,
   type ModelContext,
@@ -46,6 +47,8 @@ const named = (data: CardData | undefined): string => data?.name.trim().toLowerC
 const GOLD_VALUE = DEFAULT_DRAW_VALUE / 2;
 /** On hit, Loot the Hold strips a card from the opponent's hand. */
 const LOOT_THE_HOLD_DISCARD = 1.5;
+/** Prismatic Leyline held for a block or a bigger turn; it is played only for more. */
+const LEYLINE_KEEP = 2;
 /** Value of the Mage Master Boots spent by their activation. */
 const BOOTS_CONSUME = 0.5;
 /** Graveyard allies modelled per solve; Gravy replays about one a turn. */
@@ -57,20 +60,25 @@ const DOOMED_ALLY_SHARE = 0.5;
 const EARLY_TURNS = 4;
 const GOLDKISS_RUM_ID = "SEA245";
 
-const MODELLED_EQUIPMENT = new Set(["mage master boots", "dead threads"]);
+const MODELLED_EQUIPMENT = new Set(["mage master boots", "dead threads", "gold-baited hook"]);
 
 /** Attacks that also bin a card, so they still feed the graveyard on a held opening turn. */
 const OUTLET_ATTACKS = new Set(["jittery bones", "golden tipple"]);
 
 /** Ids for solver-only sources: an ally's attack after it enters, and the
- * ally Call to the Grave puts into the graveyard. */
-export const TUTOR_SOURCE_ID = -1;
+ * ally Call to the Grave or a deck-top mill puts into the graveyard. */
+const TUTOR_SOURCE_ID = -1;
+const MILLED_SOURCE_ID = -3;
 const ENTERING_ATTACK_OFFSET = -100_000;
 function allyAttackSourceId(instanceId: number): number {
   return ENTERING_ATTACK_OFFSET - instanceId;
 }
 export function isEnteringAllyAttack(instanceId: number): boolean {
   return instanceId <= ENTERING_ATTACK_OFFSET;
+}
+/** An ally not in the graveyard yet; it cannot lead a line. */
+export function isVirtualAllySource(instanceId: number): boolean {
+  return instanceId === TUTOR_SOURCE_ID || instanceId === MILLED_SOURCE_ID;
 }
 
 const isAllyAttack = (card: SolverCard, view: SolverView): boolean =>
@@ -121,6 +129,12 @@ function canAffordChum(input: BotPolicyInput, printedCost: number): boolean {
     piece && piece.tapped !== true && named(input.cards[piece.cardId]) === "dead threads"
   ) ? 1 : 0;
   return me.resources + pitch + deadThreads >= cost;
+}
+
+/** Milling this card off the deck top continues the turn: a Watery Grave card
+ * gives the attack go again, Back Alley Breakline an action point. */
+export function deckTopMillPays(data: CardData | undefined): boolean {
+  return hasWateryGrave(data) || named(data) === "back alley breakline";
 }
 
 function compassEquipped(input: BotPolicyInput): boolean {
@@ -174,19 +188,37 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
   const rabblePower = averageOwnPitch(input);
   // Going first, Gravy holds its plain attacks and spends the turn on allies.
   const holdAttacks = shouldPreserveOpeningHand(input);
+  // Gold-Baited Hook survives the turn only if a Gold was created or stolen in it.
+  const hookReady = Object.values(me.equipment).some((piece) =>
+    piece && piece.tapped !== true && named(input.cards[piece.cardId]) === "gold-baited hook"
+  );
+  const makesGold: Record<string, number> = hookReady ? { goldMade: 1 } : {};
+  const holds = (name: string) => [...me.hand, ...me.arsenal].some((card) => named(input.cards[card.cardId]) === name);
   // The ally Call to the Grave fetches stays replayable even when not played this turn.
-  const callTarget = [...me.hand, ...me.arsenal].some((card) => named(input.cards[card.cardId]) === "call to the grave")
-    ? callToTheGraveTarget(input)
-    : undefined;
+  const callTarget = holds("call to the grave") ? callToTheGraveTarget(input) : undefined;
   const tutorStake = callTarget
     ? allyAccessValue(input.cards[callTarget]!, input) * TURN_DEFERRAL ** replayableAllies(input).length
     : 0;
+  // The looked-at deck top, until a draw, mill or shuffle moves it.
+  const top = input.knownDeckTop ? input.cards[input.knownDeckTop.cardId] : undefined;
+  const topLive = (view: SolverView) => top !== undefined && view.flag("topGone") === 0;
+  const spendTop: Record<string, number> = top ? { topGone: 1 } : {};
+  const topAlly = isWateryAlly(top) ? top : undefined;
+  const milledStake = topAlly
+    ? allyAccessValue(topAlly, input) * TURN_DEFERRAL ** replayableAllies(input).length
+    : 0;
+  const millPays = (view: SolverView) => topLive(view) && deckTopMillPays(top);
+  /** Chart the High Seas mills this card: a yellow makes Gold, an ally stays replayable. */
+  const chartValue = (data: CardData) =>
+    (data.pitch === 2 ? GOLD_VALUE : 0) + (isWateryAlly(data) ? allyAccessValue(data, input) * TURN_DEFERRAL : 0);
+  // Discards come from hand only: an arsenal card feeds no outlet.
+  const handHas = (view: SolverView, except: number | undefined, test: (card: SolverCard) => boolean) =>
+    view.held.some((card) => card.zone === "hand" && card.instanceId !== except && test(card));
   const heldWatery = (view: SolverView, except?: number) =>
-    view.held.some((card) => card.instanceId !== except && wateryIds.has(card.cardId) && card.traits.includes("ally"));
+    handHas(view, except, (card) => wateryIds.has(card.cardId) && card.traits.includes("ally"));
   const binsAlly = (view: SolverView, except?: number): Record<string, number> =>
     heldWatery(view, except) ? { allyGrave: 1 } : {};
-  const heldYellow = (view: SolverView, except: number) =>
-    view.held.some((card) => card.instanceId !== except && card.pitch === 2);
+  const heldYellow = (view: SolverView, except: number) => handHas(view, except, (card) => card.pitch === 2);
   /** A loot or discard outlet: a fresh draw, free when it bins a Watery Grave ally. */
   const outletValue = (view: SolverView, except: number): number => heldWatery(view, except) ? DEFAULT_DRAW_VALUE : 0;
   const compassRoute = (view: SolverView) => compass && view.flag("compass") === 0 && view.flag("blueGrave") > 0;
@@ -223,9 +255,10 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
 
   function allyPatch(data: CardData, card: CardView, fromGraveyard: boolean, consume: number): SolverCardPatch {
     const ready = readyFlag(card.cardId);
+    const arsenal = me.arsenal.some((held) => held.instanceId === card.instanceId);
     const route = (view: SolverView) => fromGraveyard
       ? compassRoute(view)
-      : compassRoute(view) && view.flag("discards") > 0;
+      : !arsenal && compassRoute(view) && view.flag("discards") > 0;
     return {
       kind: "action",
       goAgain: false,
@@ -241,7 +274,8 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           ...(route(view) ? { compass: 1, ...(fromGraveyard ? {} : { discards: view.flag("discards") - 1 }) } : {}),
         },
       }),
-      uses: { alternative: allyAccessValue(data, input) },
+      // In arsenal an ally cannot be discarded for the graveyard route.
+      uses: { alternative: allyAccessValue(data, input), handOnly: true },
     };
   }
 
@@ -282,6 +316,7 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           if (own.nextActionGoAgain === true) flags.rum = 1;
           if (own.nextNonAttackActionCardGoAgain === true) flags.boots = 1;
           if (own["graveSubtype:ally"] === true) flags.allyGrave = 1;
+          if (own["createdName:gold"] === true || own["stolenName:gold"] === true) flags.goldMade = 1;
         }
       }
       return flags;
@@ -313,6 +348,7 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           break;
         case "prismatic leyline": {
           patch.replaceAfter = true;
+          patch.consumeCost = LEYLINE_KEEP;
           const colors = [["red", 1], ["yellow", 2], ["blue", 3]] as const;
           afters.push(() => ({
             pending: colors.map(([color, power], index) =>
@@ -346,22 +382,38 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
         case "murderous rabble":
           patch.power = rabblePower;
           patch.uses = { power: rabblePower };
+          if (top) patch.powerIn = (view) => topLive(view) ? Number(top.pitch ?? 0) : rabblePower;
+          break;
+        case "saltwater swell":
+          if (top?.pitch === 3) {
+            afters.push((view) => topLive(view)
+              ? { resources: top.pitch, flags: { ...spendTop, pitchBlue: view.flag("pitchBlue") + 1 } }
+              : undefined);
+          }
           break;
         case "call to the grave":
           patch.bonusIn = () => tutorStake;
-          afters.push(() => ({ flags: { tutor: 1, ...(callTarget ? { allyGrave: 1 } : {}) } }));
+          afters.push(() => ({ flags: { tutor: 1, ...spendTop, ...(callTarget ? { allyGrave: 1 } : {}) } }));
           break;
         case "jittery bones":
-          patch.goAgainIn = (view) => heldWatery(view, card.instanceId);
-          afters.push((view) => heldWatery(view, card.instanceId)
-            ? { flags: { discards: view.flag("discards") + 1, allyGrave: 1 } }
-            : undefined);
+          // A paying top is milled before a hand ally is discarded.
+          patch.goAgainIn = (view) => millPays(view) || heldWatery(view, card.instanceId);
+          if (topAlly) patch.bonusIn = (view) => millPays(view) ? milledStake : 0;
+          afters.push((view): SolverEffect | undefined => {
+            if (millPays(view)) return { flags: { ...spendTop, ...(topAlly ? { allyGrave: 1, milled: 1 } : {}) } };
+            return heldWatery(view, card.instanceId)
+              ? { flags: { discards: view.flag("discards") + 1, allyGrave: 1 } }
+              : undefined;
+          });
           break;
         case "portside exchange":
           patch.bonusIn = (view) =>
             outletValue(view, card.instanceId) + (heldYellow(view, card.instanceId) ? GOLD_VALUE : 0);
           afters.push((view) => ({
-            flags: { discards: view.flag("discards") + 1, ...binsAlly(view, card.instanceId) },
+            flags: {
+              discards: view.flag("discards") + 1, ...spendTop, ...binsAlly(view, card.instanceId),
+              ...(heldYellow(view, card.instanceId) ? makesGold : {}),
+            },
           }));
           break;
         case "golden tipple":
@@ -370,16 +422,25 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           afters.push((view) => heldWatery(view, card.instanceId)
             ? { flags: { discards: view.flag("discards") + 1, allyGrave: 1 } }
             : undefined);
+          if (top || hookReady) {
+            afters.push((view) =>
+              heldYellow(view, card.instanceId) ? { flags: { ...spendTop, ...makesGold } } : undefined
+            );
+          }
           break;
-        case "chart the high seas":
+        case "chart the high seas": {
           // Two cards milled: yellows make Gold, allies stay replayable.
-          patch.bonusIn = () => 2 * (yellowShare * GOLD_VALUE + allyShare * meanAllyAccess * TURN_DEFERRAL);
+          const blind = yellowShare * GOLD_VALUE + allyShare * meanAllyAccess * TURN_DEFERRAL;
+          patch.bonusIn = (view) => blind + (top && topLive(view) ? chartValue(top) : blind);
+          if (top) afters.push(() => ({ flags: spendTop }));
           break;
+        }
         case "tip the barkeep":
           afters.push((view) => ({ flags: { rumTokens: view.flag("rumTokens") + 1 } }));
           break;
         case "loan shark":
           patch.bonusIn = () => 2 * GOLD_VALUE;
+          if (hookReady) afters.push(() => ({ flags: makesGold }));
           break;
       }
       if (hasType(data, "action")) {
@@ -390,15 +451,8 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
         afters.push((view) => ({ flags: attack ? spendRum(view) : spendBoth(view) }));
       }
       if (afters.length > 0) {
-        patch.after = (view) => afters.reduce<SolverEffect | undefined>((merged, next) => {
-          const effect = next(view);
-          if (!merged) return effect;
-          if (!effect) return merged;
-          return {
-            flags: { ...(merged.flags ?? {}), ...(effect.flags ?? {}) },
-            pending: [...(merged.pending ?? []), ...(effect.pending ?? [])],
-          };
-        }, undefined);
+        patch.after = (view) =>
+          afters.reduce<SolverEffect | undefined>((merged, next) => combineEffects(merged, next(view)), undefined);
       }
       return patch;
     },
@@ -411,6 +465,21 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           goAgain: false,
           canPlay: (view) => card.tapped !== true && view.flag("allyGrave") > 0,
           after: () => ({ resources: 1 }),
+        };
+      }
+      if (named(data) === "gold-baited hook") {
+        return {
+          kind: "equipment",
+          speed: "action",
+          cost: 0,
+          goAgain: true,
+          canPlay: (view) => card.tapped !== true && view.flag("goldMade") > 0,
+          after: () => ({
+            pending: [pending(card, 0, {
+              onHit: GOLD_VALUE,
+              appliesTo: (target, view) => target.kind === "attack" && view.hasTrait(target, "pirate"),
+            })],
+          }),
         };
       }
       if (named(data) !== "mage master boots") return undefined;
@@ -453,19 +522,23 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           sources.push({ ...base, ...patch } as SolverCard);
           sources.push(allyAttack(card, data, allyAttackSourceId(card.instanceId), true));
         });
-        if (callTarget) {
-          const data = input.cards[callTarget]!;
-          const tutored: CardView = { instanceId: TUTOR_SOURCE_ID, cardId: callTarget, owner: input.seat };
-          const base = solverCard(tutored, "graveyard", context);
-          if (base) {
-            const { uses: _uses, ...patch } = allyPatch(data, tutored, true, tutorStake);
-            sources.push({
-              ...base,
-              ...patch,
-              canPlay: (view: SolverView) => view.flag("tutor") > 0 && view.flag("blueGrave") > 0,
-            } as SolverCard);
-            sources.push(allyAttack(tutored, data, allyAttackSourceId(TUTOR_SOURCE_ID), true));
-          }
+        /** An ally this turn can still put into the graveyard, playable once `flag` is set. */
+        const arriving = (instanceId: number, cardId: string, stake: number, flag: string) => {
+          const data = input.cards[cardId]!;
+          const ally: CardView = { instanceId, cardId, owner: input.seat };
+          const base = solverCard(ally, "graveyard", context);
+          if (!base) return;
+          const { uses: _uses, ...patch } = allyPatch(data, ally, true, stake);
+          sources.push({
+            ...base,
+            ...patch,
+            canPlay: (view: SolverView) => view.flag(flag) > 0 && view.flag("blueGrave") > 0,
+          } as SolverCard);
+          sources.push(allyAttack(ally, data, allyAttackSourceId(instanceId), true));
+        };
+        if (callTarget) arriving(TUTOR_SOURCE_ID, callTarget, tutorStake, "tutor");
+        if (topAlly && input.knownDeckTop && holds("jittery bones")) {
+          arriving(MILLED_SOURCE_ID, input.knownDeckTop.cardId, milledStake, "milled");
         }
       }
       const gold = goldTokens(input)[0];
@@ -480,7 +553,10 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           canPlay: (view) => view.flag("gold") > 0 && view.flag("heroTap") === 0,
           bonusIn: (view) => heldWatery(view) ? DEFAULT_DRAW_VALUE : DEFAULT_DRAW_VALUE / 2,
           after: (view) => ({
-            flags: { gold: view.flag("gold") - 1, heroTap: 1, discards: view.flag("discards") + 1, ...binsAlly(view) },
+            flags: {
+              gold: view.flag("gold") - 1, heroTap: 1, discards: view.flag("discards") + 1, ...spendTop,
+              ...binsAlly(view),
+            },
           }),
         }));
         sources.push(abilitySource({
@@ -492,11 +568,11 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           consumeCost: GOLD_VALUE,
           canPlay: (view) => view.flag("gold") > 0,
           bonusIn: () => DEFAULT_DRAW_VALUE,
-          after: (view) => ({ flags: { gold: view.flag("gold") - 1 } }),
+          after: (view) => ({ flags: { gold: view.flag("gold") - 1, ...spendTop } }),
         }));
       }
       const rum = me.board.find((token) => named(input.cards[token.cardId]) === "goldkiss rum");
-      const tip = [...me.hand, ...me.arsenal].some((card) => named(input.cards[card.cardId]) === "tip the barkeep");
+      const tip = holds("tip the barkeep");
       if (rum || tip) {
         sources.push(abilitySource({
           instanceId: rum?.instanceId ?? -2,

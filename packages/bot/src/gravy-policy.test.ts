@@ -1,8 +1,10 @@
 import { cardData, decklists, findPrinting, precon, scripts } from "@fyendal/cards";
 import { applyIntent, createGame, legalIntents, projectStateFor } from "@fyendal/engine";
-import type { Decklist, GameIntent } from "@fyendal/shared";
+import type { ClientBotTask, Decklist, GameIntent } from "@fyendal/shared";
 import { describe, expect, it } from "vitest";
+import { ClientBotPolicy } from "./client-task.js";
 import { decklistsFromState } from "./deck-knowledge.js";
+import { observeDeckTop, type DeckTopMemory } from "./deck-top-memory.js";
 import {
   allyOffense,
   boardAllyValue,
@@ -30,6 +32,14 @@ const CONQUEROR = "FAB355";
 const RICHES = "SEA000";
 const GOLD = "MPW154";
 const CHART = "SEA048";
+const EYE_OF_OPHIDIA = "ARC000";
+const GOLDEN_TIPPLE = "SGB022";
+const LOAN_SHARK = "SEA131";
+const LEYLINE = "MST193";
+const MURDEROUS_RABBLE = "SGB024";
+const TIP_THE_BARKEEP = "SEA132";
+const COMPASS_LOOK = "Compass of Sunken Depths ability";
+const HOOK_BAIT = "Gold-Baited Hook ability";
 
 function gravyDeck(opponent: Decklist): Decklist {
   return { heroId: precon("bot-gravy-bones")!.pool.heroId, ...gravyPresentationFor(opponent) };
@@ -50,6 +60,16 @@ function newGame(seed = 7, opponent: Decklist = decklists.dorinthea): Game {
 
 function replaceHand(state: Game, seat: 0 | 1, cardIds: readonly string[]): void {
   state.players[seat]!.hand = cardIds.map((cardId) => ({ instanceId: state.nextInstanceId++, cardId, owner: seat }));
+}
+
+/** Move a copy of `cardId` to the top of Gravy's deck. */
+function stackDeckTop(state: Game, cardId: string): void {
+  const deck = state.players[0]!.deck;
+  deck.unshift(...deck.splice(deck.findIndex((card) => card.cardId === cardId), 1));
+}
+
+function setArsenal(state: Game, cardId: string): void {
+  state.players[0]!.arsenal = [{ instanceId: state.nextInstanceId++, cardId, owner: 0 }];
 }
 
 function addToBoard(state: Game, cardId: string, extra: Record<string, unknown> = {}): number {
@@ -106,9 +126,15 @@ function cardIdOf(state: Game, instanceId: number): string | undefined {
 function playTurn(state: Game): TurnLog {
   const log: TurnLog = { state, actions: [], pitched: [], chosen: [] };
   const turn = state.turn;
+  let memory: DeckTopMemory | undefined;
+  const decide = (): GameIntent => {
+    const observed = input(state);
+    memory = observeDeckTop(memory, observed.view, 0, cardData);
+    return chooseGravyIntent(memory ? { ...observed, knownDeckTop: memory.card } : observed);
+  };
   for (let step = 0; step < 120 && state.turn === turn && state.winner === null; step++) {
     const seat = actor(state);
-    const intent = seat === 0 ? chooseGravyIntent(input(state)) : passive(state, 1);
+    const intent = seat === 0 ? decide() : passive(state, 1);
     if (seat === 0) {
       const name = (id: number) => cardData[cardIdOf(state, id) ?? ""]?.name ?? "?";
       if (intent.kind === "play-card" || intent.kind === "play-from-arsenal") log.actions.push(name(intent.instanceId));
@@ -281,6 +307,206 @@ describe("Gravy turn cycle", () => {
     expect(turn.actions).toContain("Gravy Bones, Shipwrecked Looter ability");
     expect(turn.chosen).toContain(SAWBONES);
   });
+});
+
+describe("Gravy deck-top knowledge", () => {
+  const graveyard = (turn: TurnLog) => turn.state.players[0]!.graveyard.map((card) => card.cardId);
+
+  it("looks with Compass, mills a Watery Grave top with Jittery Bones and replays it", () => {
+    const state = newGame();
+    stackDeckTop(state, SAWBONES);
+    replaceHand(state, 0, [JITTERY_BONES, MURDEROUS_RABBLE, SUNKEN_TREASURE, CONQUEROR]);
+    const turn = playTurn(state);
+    expect(turn.actions[0]).toBe(COMPASS_LOOK);
+    expect(turn.actions[1]).toBe(named(JITTERY_BONES));
+    expect(turn.actions).toContain("Sawbones, Dock Hand from graveyard");
+    expect(turn.actions).toContain("Sawbones, Dock Hand attack");
+  });
+
+  it("keeps a hand ally when the looked-at top already pays for Jittery Bones", () => {
+    const state = newGame();
+    stackDeckTop(state, SAWBONES);
+    replaceHand(state, 0, [JITTERY_BONES, CHUM, SUNKEN_TREASURE, SUNKEN_TREASURE]);
+    const turn = playTurn(state);
+    expect(turn.actions[0]).toBe(COMPASS_LOOK);
+    expect(turn.chosen).not.toContain(CHUM);
+    expect(turn.actions).toContain("Sawbones, Dock Hand from graveyard");
+    expect(turn.actions).toContain(named(CHUM));
+  });
+
+  it("does not open with Jittery Bones when the looked-at top will not pay", () => {
+    const state = newGame();
+    stackDeckTop(state, GOLDEN_TIPPLE);
+    replaceHand(state, 0, [JITTERY_BONES, PORTSIDE, SUNKEN_TREASURE, CONQUEROR]);
+    const turn = playTurn(state);
+    expect(turn.actions[0]).toBe(COMPASS_LOOK);
+    expect(turn.actions.at(-1)).toBe(named(JITTERY_BONES));
+    expect(turn.actions).toContain(named(CONQUEROR));
+    expect(graveyard(turn)).not.toContain(GOLDEN_TIPPLE);
+  });
+
+  it("mills a looked-at Back Alley Breakline for its action point", () => {
+    const state = newGame();
+    stackDeckTop(state, BACK_ALLEY);
+    replaceHand(state, 0, [JITTERY_BONES, GOLDEN_TIPPLE, SUNKEN_TREASURE]);
+    const turn = playTurn(state);
+    expect(turn.actions).toEqual([COMPASS_LOOK, named(JITTERY_BONES), named(GOLDEN_TIPPLE)]);
+    expect(graveyard(turn)).toContain(BACK_ALLEY);
+  });
+
+  it("reads a looked-at blue top with Murderous Rabble before milling it", () => {
+    const state = newGame();
+    stackDeckTop(state, BACK_ALLEY);
+    replaceHand(state, 0, [JITTERY_BONES, MURDEROUS_RABBLE, SUNKEN_TREASURE]);
+    const turn = playTurn(state);
+    expect(turn.actions).toEqual([COMPASS_LOOK, named(MURDEROUS_RABBLE), named(JITTERY_BONES)]);
+  });
+
+  it("does not count an arsenal ally as Jittery Bones' discard", () => {
+    const state = newGame();
+    stackDeckTop(state, GOLDEN_TIPPLE);
+    replaceHand(state, 0, [JITTERY_BONES, MURDEROUS_RABBLE]);
+    setArsenal(state, CHUM);
+    const turn = playTurn(state);
+    expect(turn.actions[0]).toBe(COMPASS_LOOK);
+    // Without go again Jittery Bones ends the turn, so it never leads.
+    expect(turn.actions[1]).not.toBe(named(JITTERY_BONES));
+  });
+
+  it("leaves Compass alone when no held card reads the deck top", () => {
+    const state = newGame();
+    replaceHand(state, 0, [CONQUEROR, RICHES, SUNKEN_TREASURE]);
+    expect(playTurn(state).actions).not.toContain(COMPASS_LOOK);
+  });
+
+  it("carries the look between browser tasks", () => {
+    let state = newGame();
+    stackDeckTop(state, SAWBONES);
+    replaceHand(state, 0, [JITTERY_BONES, CHUM, SUNKEN_TREASURE, SUNKEN_TREASURE]);
+    const policy = new ClientBotPolicy();
+    const choices: string[] = [];
+    for (let version = 0; version < 40 && state.players[0]!.graveyard.length === 0; version++) {
+      const seat = actor(state);
+      let intent = passive(state, 1);
+      if (seat === 0) {
+        const { view, legal } = input(state);
+        const task: ClientBotTask = {
+          type: "bot-task", code: "TEST00", version, runtimeId: "a".repeat(64),
+          botId: "gravy", seat: 0, view, legal: [...legal], delayMs: 0,
+        };
+        intent = policy.decide(task);
+        if (intent.kind === "choose") choices.push(intent.optionId);
+      }
+      state = apply(state, seat, intent);
+    }
+    expect(choices).toEqual(["pass", "deck-top"]);
+    expect(state.players[0]!.graveyard.map((card) => card.cardId)).toEqual([SAWBONES]);
+  });
+
+  it("remembers the look until the deck or the turn changes", () => {
+    let state = newGame();
+    stackDeckTop(state, SAWBONES);
+    replaceHand(state, 0, [JITTERY_BONES, SUNKEN_TREASURE]);
+    const compass = state.players[0]!.weapons[0]!.instanceId;
+    state = apply(state, 0, legalIntents(state, 0).find((intent) =>
+      intent.kind === "activate-ability" && intent.sourceInstanceId === compass
+    )!);
+    while (state.pendingDecision?.chooseHook !== "engine-look") state = apply(state, actor(state), { kind: "pass" });
+    const looked = observeDeckTop(undefined, projectStateFor(state, 0), 0, cardData);
+    expect(looked?.card.cardId).toBe(SAWBONES);
+    expect(observeDeckTop(undefined, projectStateFor(state, 1), 1, cardData)).toBeUndefined();
+
+    state = apply(state, 0, { kind: "choose", optionId: "pass" });
+    expect(observeDeckTop(looked, projectStateFor(state, 0), 0, cardData)).toBe(looked);
+    const nextTurn = { ...projectStateFor(state, 0), turn: state.turn + 1 };
+    expect(observeDeckTop(looked, nextTurn, 0, cardData)).toBeUndefined();
+    state.players[0]!.deck.shift();
+    expect(observeDeckTop(looked, projectStateFor(state, 0), 0, cardData)).toBeUndefined();
+  });
+});
+
+describe("Gravy Goldkiss Rum", () => {
+  it("spends Rum on an ally instead of an attack that already has go again", () => {
+    const state = newGame();
+    stackDeckTop(state, CHART);
+    replaceHand(state, 0, [TIP_THE_BARKEEP, MURDEROUS_RABBLE, SUNKEN_TREASURE, SWABBIE]);
+    const turn = playTurn(state);
+    const rum = turn.actions.indexOf("Goldkiss Rum ability");
+    expect(rum).toBeGreaterThan(-1);
+    expect(turn.actions[rum + 1]).toBe(named(SWABBIE));
+    expect(turn.actions).toContain(`${named(SWABBIE)} attack`);
+  });
+});
+
+describe("Gravy arsenal", () => {
+  const arsenalAfter = (hand: readonly string[]) => {
+    const state = newGame();
+    replaceHand(state, 0, hand);
+    return playTurn(state).state.players[0]!.arsenal.map((card) => card.cardId);
+  };
+
+  it("keeps an ally in hand instead of putting it into arsenal", () => {
+    expect(arsenalAfter([CHUM])).toEqual([]);
+    expect(arsenalAfter([CHUM, CONQUEROR])).toEqual([CONQUEROR]);
+  });
+
+  it("never puts a gem into arsenal", () => {
+    expect(arsenalAfter([RICHES])).toEqual([]);
+    expect(arsenalAfter([EYE_OF_OPHIDIA, RICHES])).toEqual([]);
+  });
+});
+
+describe("Gravy Gold-Baited Hook", () => {
+  it("baits the next Pirate attack once the turn has created a Gold", () => {
+    const state = newGame();
+    replaceHand(state, 0, [LOAN_SHARK, CONQUEROR, SUNKEN_TREASURE, SUNKEN_TREASURE]);
+    const turn = playTurn(state);
+    const hook = turn.actions.indexOf(HOOK_BAIT);
+    expect(hook).toBeGreaterThan(turn.actions.indexOf(named(LOAN_SHARK)));
+    expect(turn.actions.indexOf(named(CONQUEROR))).toBeGreaterThan(hook);
+    // The Hook survives the end phase.
+    expect(turn.state.players[0]!.equipment.arms?.cardId).toBe("SEA125");
+  });
+
+  it("keeps the Hook back while no Gold has been created this turn", () => {
+    const state = newGame();
+    replaceHand(state, 0, [CONQUEROR, SUNKEN_TREASURE, SUNKEN_TREASURE]);
+    expect(playTurn(state).actions).not.toContain(HOOK_BAIT);
+  });
+});
+
+describe("Gravy Prismatic Leyline", () => {
+  /** Leyline in `zone`, beside a standing yellow ally and the given hand. */
+  function leylineTurn(zone: "hand" | "arsenal", hand: readonly string[]): string[] {
+    const state = newGame();
+    addToBoard(state, SAWBONES);
+    replaceHand(state, 0, zone === "hand" ? [LEYLINE, ...hand] : hand);
+    if (zone === "arsenal") setArsenal(state, LEYLINE);
+    return playTurn(state).actions;
+  }
+
+  it("plays Leyline for 3 on a lone blue attack", () => {
+    const state = newGame();
+    replaceHand(state, 0, [LEYLINE, JITTERY_BONES, SUNKEN_TREASURE]);
+    const actions = playTurn(state).actions;
+    expect(actions.indexOf(named(LEYLINE))).toBeGreaterThanOrEqual(0);
+    expect(actions.at(-1)).toBe(named(JITTERY_BONES));
+  });
+
+  for (const zone of ["hand", "arsenal"] as const) {
+    it(`holds Leyline in ${zone} when it would add only 2 to one ally attack`, () => {
+      const actions = leylineTurn(zone, [SUNKEN_TREASURE]);
+      expect(actions).toContain("Sawbones, Dock Hand attack");
+      expect(actions).not.toContain(named(LEYLINE));
+    });
+
+    it(`plays Leyline from ${zone} ahead of a blue attack`, () => {
+      const actions = leylineTurn(zone, [MURDEROUS_RABBLE, SUNKEN_TREASURE]);
+      const leyline = actions.indexOf(named(LEYLINE));
+      expect(leyline).toBeGreaterThanOrEqual(0);
+      expect(actions.indexOf(named(MURDEROUS_RABBLE))).toBeGreaterThan(leyline);
+    });
+  }
 });
 
 describe("Gravy going first", () => {

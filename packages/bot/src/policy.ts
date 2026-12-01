@@ -44,6 +44,9 @@ export interface BotPolicyInput {
   /** Optional full main-deck lists. Value models read them only through
    * `deck-knowledge.ts`, which exposes unseen counts and never zones. */
   decklists?: BotDecklists;
+  /** Top card of the bot's own deck, when it has looked at it and the deck
+   * has not changed since (`deck-top-memory.ts`). */
+  knownDeckTop?: CardView;
 }
 
 export type DefendIntent = Extract<GameIntent, { kind: "defend" }>;

@@ -9,7 +9,13 @@ import {
   hasWateryGrave,
   isWateryAlly,
 } from "./gravy-allies.js";
-import { callToTheGraveTarget, gravySolverRules, isEnteringAllyAttack, TUTOR_SOURCE_ID } from "./gravy-rules.js";
+import {
+  callToTheGraveTarget,
+  deckTopMillPays,
+  gravySolverRules,
+  isEnteringAllyAttack,
+  isVirtualAllySource,
+} from "./gravy-rules.js";
 import type { SolverStep } from "./hand-solver.js";
 import {
   arsenalValuer,
@@ -52,6 +58,8 @@ const SOLVER_STEP_RANK = 1000;
 const SOLVER_PITCH_RANK = 50;
 /** Closing the chain to bin a blue attack, when the line's next step is a graveyard ally. */
 const CLOSE_FOR_GRAVEYARD_RANK = 900;
+/** Compass looks before the line commits to a card that reads the deck top. */
+const COMPASS_LOOK_RANK = 2 * SOLVER_STEP_RANK;
 /** Reactive scores read one damage equivalent as this many points. */
 const POINTS = 6;
 /** Share of the opponent's remaining cards expected to be attacks. */
@@ -100,10 +108,10 @@ function solverLine(input: BotPolicyInput): readonly SolverStep[] {
 }
 
 /** Rank against the solver's next real step: virtual sources (an ally's
- * attack before it enters, the tutored ally) cannot lead a line. */
+ * attack before it enters, a tutored or milled ally) cannot lead a line. */
 function solverRank(intent: GameIntent, input: BotPolicyInput): number {
   if (!quietTurn(input) || (intent.kind !== "close-chain" && input.view.phase !== "action")) return 0;
-  const step = solverLine(input).find((candidate) => candidate.instanceId !== TUTOR_SOURCE_ID);
+  const step = solverLine(input).find((candidate) => !isVirtualAllySource(candidate.instanceId));
   if (!step) return 0;
   if (intent.kind === "close-chain") {
     const graveyard = input.view.players[input.seat].graveyard.some((card) => card.instanceId === step.instanceId);
@@ -119,6 +127,24 @@ function solverRank(intent: GameIntent, input: BotPolicyInput): number {
 }
 
 const OUTLETS = new Set(["portside exchange", "jittery bones", "golden tipple"]);
+/** Cards whose play reads the top card of the deck. */
+const DECK_TOP_READERS = new Set(["jittery bones", "murderous rabble", "saltwater swell", "chart the high seas"]);
+
+/** The free Compass look is worth taking while the top is unknown and a card
+ * that reads it can be played; a held opening looks only for its own line. */
+function compassLookWorth(input: BotPolicyInput, own: ReadonlyMap<number, CardView>): boolean {
+  if (input.knownDeckTop || input.view.players[input.seat].deckCount === 0) return false;
+  if (!quietTurn(input) || input.view.phase !== "action") return false;
+  const reads = (instanceId: number) => {
+    const card = own.get(instanceId);
+    return DECK_TOP_READERS.has(named(card ? input.cards[card.cardId] : undefined));
+  };
+  const playable = input.legal.some((intent) =>
+    (intent.kind === "play-card" || intent.kind === "play-from-arsenal") && reads(intent.instanceId)
+  );
+  if (!playable) return false;
+  return !shouldPreserveOpeningHand(input) || solverLine(input).some((step) => reads(step.instanceId));
+}
 
 /** Going first, Gravy still plays a line that puts an ally into play or into
  * the graveyard: an ally entering or attacking, Call to the Grave, or a
@@ -128,7 +154,7 @@ function openingLineFeedsAllies(input: BotPolicyInput): boolean {
   const me = input.view.players[input.seat];
   const wateryHeld = heldCards(input).some((card) => hasWateryGrave(input.cards[card.cardId]));
   return solverLine(input).some((step) => {
-    if (step.instanceId === TUTOR_SOURCE_ID || isEnteringAllyAttack(step.instanceId)) return true;
+    if (isVirtualAllySource(step.instanceId) || isEnteringAllyAttack(step.instanceId)) return true;
     const card = own.get(step.instanceId);
     const data = card ? input.cards[card.cardId] : undefined;
     if (!card || !data) return false;
@@ -199,6 +225,9 @@ function scorePlay(intent: GameIntent, input: BotPolicyInput, own: ReadonlyMap<n
   const card = intentCard(intent, own);
   const data = card ? input.cards[card.cardId] : undefined;
   if (!card || !data) return -20;
+  if (intent.kind === "activate-ability" && named(data) === "compass of sunken depths") {
+    return compassLookWorth(input, own) ? COMPASS_LOOK_RANK : -100;
+  }
   const mine = ourTurn(input);
   const rank = solverRank(intent, input);
   const allyOpening = isOpeningTurn(input) && rank > 0 && openingLineFeedsAllies(input);
@@ -259,6 +288,15 @@ function scoreCallToTheGrave(intent: Extract<GameIntent, { kind: "choose" }>, in
   return 20 - cardOpportunity(card, input);
 }
 
+/** Milling the deck top: blind it is a small gamble; a looked-at card is
+ * milled when it pays, or when it is a below-average draw. */
+function scoreDeckTopMill(input: BotPolicyInput): number {
+  const top = input.knownDeckTop;
+  if (!top) return 5;
+  if (deckTopMillPays(input.cards[top.cardId])) return 60;
+  return -cardOpportunity(top, input) * POINTS;
+}
+
 function scoreScooba(intent: Extract<GameIntent, { kind: "choose" }>, input: BotPolicyInput): number {
   if (intent.optionId === "pass") return 0;
   const card = optionCard(intent, input);
@@ -290,7 +328,7 @@ function scoreChoice(intent: Extract<GameIntent, { kind: "choose" }>, input: Bot
       // A yellow discard draws a card and makes Gold; free when it is an ally.
       return scoreDiscard(intent, input, 20 - DEFAULT_DRAW_VALUE * POINTS);
     case "card.common.discardormill.choose": {
-      if (intent.optionId === "deck-top") return 5;
+      if (intent.optionId === "deck-top") return scoreDeckTopMill(input);
       if (intent.optionId === "pass") return 0;
       const card = optionCard(intent, input);
       return card && isWateryAlly(input.cards[card.cardId]) ? 50 : -50;

@@ -6,12 +6,15 @@ import { botDefinition } from "./registry.js";
 import { botObservationKey, isCleanActionDecision, type TurnPlanCheckpoint } from "./turn-planner.js";
 import type { BotPolicyInput } from "./policy.js";
 import { isAdvertisedBotIntent } from "./intents.js";
+import { observeDeckTop, type DeckTopMemory } from "./deck-top-memory.js";
 
 /** Disposable per-browser optimization. State and commands remain on the server. */
 export class ClientBotPolicy {
   private continuation: {
     code: string; botId: string; turn: number; steps: readonly TurnPlanCheckpoint[];
   } | null = null;
+  /** Kept across `clear`: it is game knowledge, not a plan. */
+  private deckTop: DeckTopMemory | undefined;
 
   clear(): void { this.continuation = null; }
 
@@ -28,9 +31,11 @@ export class ClientBotPolicy {
         gameStats: decoded.gameStats ?? { turns: [] }, cardsRef: cardData, scriptsRef: scripts,
       };
     }
+    this.deckTop = observeDeckTop(this.deckTop, task.view, task.seat, cardData);
     const input: BotPolicyInput = {
       seat: task.seat, view: task.view, legal: task.legal, cards: cardData, state,
       ...(task.decklists ? { decklists: task.decklists } : {}),
+      ...(this.deckTop ? { knownDeckTop: this.deckTop.card } : {}),
     };
     const stagedIds = task.view.pendingDecision?.kind === "defend"
       ? task.view.pendingDecision.stagedCards?.map((card) => card.instanceId) ?? []

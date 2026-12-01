@@ -69,12 +69,14 @@ function handKey(input: BotPolicyInput, factory: HeroRulesFactory): string {
       ? []
       : [
         me.resources, me.actionPoints, ids(me.pitch), ids(me.soul),
+        me.heroTapped === true, input.state?.players[input.seat]?.flags ?? null,
         input.view.turnFacts?.players[input.seat]?.actionsThisTurn ?? 0,
         ids(input.view.chain.map((link) => link.attackingCard)),
         input.view.chain.map((link) => `${link.attackValue}:${link.goAgain ? 1 : 0}:${link.resolved ? 1 : 0}`),
       ],
     nextTurn ? [] : input.view.ongoing.map((effect) => `${effect.seat}:${effect.cardId}:${effect.label}`),
     input.decklists?.own?.length ?? 0, input.decklists?.opponent?.length ?? 0, deckContentHash(input),
+    input.knownDeckTop ? `${input.knownDeckTop.instanceId}:${input.knownDeckTop.cardId}` : "",
   ]);
 }
 
