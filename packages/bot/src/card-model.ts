@@ -160,8 +160,54 @@ function defaultPending(data: CardData, uses: CardUses, card: CardView): Pending
   return effects;
 }
 
+const tokensByName = new WeakMap<Readonly<Record<string, CardData>>, ReadonlyMap<string, CardData>>();
+
+function tokenNamed(cards: Readonly<Record<string, CardData>>, name: string): CardData | undefined {
+  let byName = tokensByName.get(cards);
+  if (!byName) {
+    byName = new Map(Object.values(cards)
+      .filter((data) => data.types.some((type) => type.toLowerCase() === "token"))
+      .map((data) => [data.name.trim().toLowerCase(), data]));
+    tokensByName.set(cards, byName);
+  }
+  return byName.get(name);
+}
+
+const CREATED_TOKEN = /\b(?:create|and) an? ((?:[A-Z][\w']*\s)+)(?:aura )?tokens?\b/g;
+
+const isAuraToken = (data: CardData | undefined): boolean =>
+  !!data && data.types.some((type) => type.toLowerCase() === "token") &&
+  (data.subtypes ?? []).some((subtype) => subtype.toLowerCase() === "aura");
+
+/** Lowercase names of aura tokens in the arena, including those the card
+ * resolving at the top of the stack is about to create. */
+export function arenaAuraTokenNames(input: BotPolicyInput): Set<string> {
+  const names = new Set<string>();
+  for (const player of input.view.players) {
+    for (const card of player.board) {
+      const data = input.cards[card.cardId];
+      if (isAuraToken(data)) names.add(data!.name.trim().toLowerCase());
+    }
+  }
+  const resolving = input.view.pendingDecision ? input.view.stack[0]?.card : undefined;
+  const text = resolving ? input.cards[resolving.cardId]?.text ?? "" : "";
+  for (const match of text.matchAll(CREATED_TOKEN)) {
+    const name = match[1]!.trim().toLowerCase();
+    if (isAuraToken(tokenNamed(input.cards, name))) names.add(name);
+  }
+  return names;
+}
+
+const PER_AURA_NAME = /gets \+1\{p\} \+1\{d\} for each different name among aura tokens in the arena/i;
+
 export function cardUses(data: CardData, input: BotPolicyInput, card?: CardView): CardUses {
-  const base = defaultCardUses(data, card?.attack ?? data.attack ?? 0, card?.defense ?? data.defense ?? 0);
+  // Overcrowded: its attack and defense bonus is known from the arena.
+  const auraBonus = PER_AURA_NAME.test(data.text) ? arenaAuraTokenNames(input).size : 0;
+  const base = defaultCardUses(
+    data,
+    (card?.attack ?? data.attack ?? 0) + auraBonus,
+    (card?.defense ?? data.defense ?? 0) + auraBonus,
+  );
   const text = onHitText(data.text);
   const onHit = text
     ? evaluateOnHit({

@@ -2,7 +2,7 @@ import { cardData, decklists, precon, scripts } from "@fyendal/cards";
 import { applyIntent, createGame, legalIntents, projectStateFor } from "@fyendal/engine";
 import type { Decklist, GameIntent } from "@fyendal/shared";
 import { describe, expect, it } from "vitest";
-import { chooseFangIntent } from "./fang-policy.js";
+import { chooseFangIntent, fealtyExpiryLoss } from "./fang-policy.js";
 import { fangPresentationFor } from "./sideboard.js";
 
 type Game = ReturnType<typeof createGame>;
@@ -332,5 +332,91 @@ describe("Fang policy", () => {
 
     view.players[0].equipment.legs = { ...dynamo, defense: 0, defCounters: 1 };
     expect(chosenIds()).not.toContain(dynamo.instanceId);
+  });
+
+  it("room 1D2877: arsenals Overcrowded from Codex of Frailty once its auras make it the bigger Ambush card", () => {
+    const state = newGame(1_2877);
+    state.players[0]!.graveyard = [];
+    addFealty(state, 1);
+    const view = projectStateFor(state, 0);
+    const dracai = { instanceId: 91_001, cardId: "HNT158", owner: 0 as const };
+    const overcrowded = { instanceId: 91_002, cardId: "SUP216", owner: 0 as const };
+    view.activePlayer = 1;
+    view.stack = [{
+      card: { instanceId: 91_000, cardId: "OUT160", owner: 1 },
+      seat: 1,
+      label: "Codex of Frailty",
+    } as (typeof view.stack)[number]];
+    view.pendingDecision = {
+      player: 0,
+      kind: "choose-target",
+      prompt: "Choose an attack for arsenal",
+      promptMessage: { id: "card.out.arsenal.attack.choose" },
+      options: [String(dracai.instanceId), String(overcrowded.instanceId)],
+      optionCards: [dracai, overcrowded],
+    };
+    const legal: GameIntent[] = [dracai, overcrowded].map((card) => ({
+      kind: "choose",
+      optionId: String(card.instanceId),
+    }));
+
+    expect(chooseFangIntent({ seat: 0, view, legal, cards: cardData })).toEqual(legal[1]);
+  });
+
+  it("room A1D788: keeps the hand and its Fealty when the hit only empties it at the end phase", () => {
+    const state = newGame(1_788);
+    // Imperial Intent, Searing Gaze, For the Dracai, Searing Gaze.
+    replaceHand(state, 0, ["HNT109", "HNT111", "HNT158", "HNT111"]);
+    state.players[0]!.arsenal = [];
+    addFealty(state, 3);
+    const view = projectStateFor(state, 0);
+    view.activePlayer = 1;
+    view.phase = "defend";
+    view.priorityPlayer = 0;
+    view.players[1].handCount = 1;
+    view.pendingDecision = { player: 0, kind: "defend", prompt: "Choose defenders" };
+    view.chain = [{
+      attackingCard: { instanceId: 91_788, cardId: "OUT115", owner: 1 },
+      defendingCards: [],
+      attackValue: 12,
+      defenseValue: 0,
+      damage: 12,
+      goAgain: true,
+      resolved: false,
+      reactions: [],
+      onHitEffects: [{
+        sourceCardId: "ELE215",
+        text: "When this hits, at the beginning of the defending hero's end phase, they discard their hand " +
+          "and destroy their arsenal.",
+        impact: { discardCards: 1, destroysArsenal: true },
+      }],
+    }];
+    const hand = view.players[0].hand;
+    const armor = Object.values(view.players[0].equipment).flatMap((card) => card ? [card.instanceId] : []);
+    const handIds = hand.map((card) => card.instanceId);
+    const legal: GameIntent[] = [
+      { kind: "defend", instanceIds: [] },
+      { kind: "stage-defenders", instanceIds: handIds },
+      { kind: "stage-defenders", instanceIds: [...handIds, ...armor] },
+      ...hand.map((card) => ({ kind: "stage-defenders" as const, instanceIds: [card.instanceId] })),
+    ];
+    const intent = chooseFangIntent({ seat: 0, view, legal, cards: cardData });
+    const blocked = intent.kind === "stage-defenders" || intent.kind === "defend" ? intent.instanceIds : [];
+
+    expect(blocked.filter((id) => handIds.includes(id)).length).toBeLessThan(hand.length);
+  });
+
+  it("loses every Fealty token when the next turn's line plays no card", () => {
+    const state = newGame(1_789);
+    replaceHand(state, 0, ["HNT158"]); // For the Dracai
+    state.players[0]!.arsenal = [];
+    addFealty(state, 3);
+    const view = projectStateFor(state, 0);
+    view.activePlayer = 1;
+    const input = { seat: 0 as const, view, legal: [], cards: cardData };
+
+    expect(fealtyExpiryLoss(view.players[0].hand, input)).toBe(0);
+    expect(fealtyExpiryLoss([], input)).toBeGreaterThan(0);
+    expect(fealtyExpiryLoss([], { ...input, view: { ...view, activePlayer: 0 } })).toBe(0);
   });
 });

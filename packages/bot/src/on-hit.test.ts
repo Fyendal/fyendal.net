@@ -76,6 +76,20 @@ describe("on-hit valuation", () => {
     expect(value(SURGICAL, { defenderHasHand: false })).toBeLessThan(1);
   });
 
+  it("prices an end-phase hand and arsenal loss like an Inertia token", () => {
+    const text = "When this hits, at the beginning of the defending hero's end phase, they discard their hand " +
+      "and destroy their arsenal.";
+    const evaluation = evaluateOnHit({
+      ...base,
+      effects: [{ text, impact: { discardCards: 1, destroysArsenal: true } }],
+    });
+
+    expect(evaluation.handCardsLost).toBe(0);
+    expect(evaluation.destroysOccupiedArsenal).toBe(false);
+    expect(evaluation.categories).toEqual(["debuff-token"]);
+    expect(evaluation.value).toBe(value("When this hits a hero, create an Inertia token under their control."));
+  });
+
   it("prices card draw higher when the attacker can convert it", () => {
     expect(value("When this hits, draw a card.")).toBe(3);
     expect(value("When this hits, draw a card.", { attackerCanContinue: true })).toBe(4);

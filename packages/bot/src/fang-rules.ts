@@ -1,5 +1,5 @@
 import type { CardData, CardView } from "@fyendal/shared";
-import { cardTraits, cardUses, combineEffects, type HeroSolverRules, type SolverCardPatch } from "./card-model.js";
+import { arenaAuraTokenNames, cardTraits, cardUses, combineEffects, type HeroSolverRules, type SolverCardPatch } from "./card-model.js";
 import { FEALTY_TOKEN_VALUE, oathOfLoyaltyPlayable } from "./cindra-rules.js";
 import { printedPump } from "./dorinthea-rules.js";
 import type { SolverCard, SolverEffect, SolverView } from "./hand-solver.js";
@@ -82,14 +82,7 @@ export function fangSolverRules(input: BotPolicyInput): HeroSolverRules {
   const me = input.view.players[input.seat];
   const heroAbility = me.heroAbilitiesLost !== true;
   const daggers = me.weapons.filter((weapon) => input.cards[weapon.cardId]?.subtypes?.includes("dagger"));
-  const otherAuraNames = new Set(
-    [...me.board, ...input.view.players[1 - input.seat]!.board].flatMap((card) => {
-      const data = input.cards[card.cardId];
-      return data && hasType(data, "token") && data.subtypes?.includes("aura") && named(data) !== "fealty"
-        ? [named(data)]
-        : [];
-    }),
-  ).size;
+  const otherAuraNames = [...arenaAuraTokenNames(input)].filter((name) => name !== "fealty").length;
 
   const cardPatch = (data: CardData, card: CardView, hitChance: number): SolverCardPatch => {
     const patch: SolverCardPatch = {};

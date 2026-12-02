@@ -29,6 +29,7 @@ import {
   ownCards,
   pitchIds,
   resourcePaymentPitchIds,
+  responseEvaluation,
   scoreArsenalChoice,
   scoreBinaryChoice,
   scoreDefenseIntent,
@@ -429,9 +430,26 @@ function scorePlay(intent: GameIntent, input: BotPolicyInput, own: ReadonlyMap<n
   return score;
 }
 
+/** Fealty tokens expire in our next end phase unless that turn plays a card
+ * (a Fealty makes any card Draconic), so a line that plays none loses them all. */
+export function fealtyExpiryLoss(cards: readonly CardView[], input: BotPolicyInput): number {
+  if (ourTurn(input)) return 0;
+  const tokens = fealtyTokens(input).length;
+  if (tokens === 0) return 0;
+  const line = solveHand(cards, input, fangSolverRules).line;
+  if (line.some((step) => step.kind === "play" || step.kind === "react")) return 0;
+  let loss = 0;
+  for (let held = 0; held < tokens; held++) loss += fealtyValue(held);
+  return loss;
+}
+
 const fangResponse: ResponseModel = {
   offensiveCards: heldCards,
-  evaluateResponse: (cards, input) => handResponse(cards, input, fangSolverRules),
+  evaluateResponse(cards, input) {
+    const response = handResponse(cards, input, fangSolverRules);
+    const loss = fealtyExpiryLoss(cards, input);
+    return loss > 0 ? responseEvaluation({ ...response, boardValue: response.boardValue - loss }) : response;
+  },
 };
 
 /** Play style: aggro lists race; defensive lists trade blocks for the long game. */

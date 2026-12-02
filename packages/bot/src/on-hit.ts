@@ -260,6 +260,17 @@ function handDisruption(text: string, context: OnHitValueContext): OnHitEvaluati
   return undefined;
 }
 
+const DEFENDER_END_PHASE = /at the beginning of (?:the defending hero's|their) (?:next )?end phase/;
+
+/** Losing the hand and arsenal at the defender's own end phase (Seek and
+ * Destroy) is what an Inertia token does. */
+function endPhaseDisruption(text: string): OnHitEvaluation | undefined {
+  if (!/discards? (?:their hand|all cards in their hand)|(?:destroy|banish)[^.]{0,60}\barsenal\b/.test(text)) {
+    return undefined;
+  }
+  return part("debuff-token", DEBUFF_TOKEN_VALUE.inertia!);
+}
+
 function arsenalDisruption(text: string, context: OnHitValueContext): OnHitEvaluation | undefined {
   if (!/(?:destroy|banish)[^.]{0,60}\barsenal\b|put[^.]{0,60}\btheir arsenal\b/.test(text)) return undefined;
   if (!context.defenderHasArsenal) return part("arsenal-disruption", 0);
@@ -398,9 +409,11 @@ function selfEffect(text: string): OnHitEvaluation | undefined {
 
 function classifyText(rawText: string, context: OnHitValueContext): OnHitEvaluation | undefined {
   const text = rawText.trim().toLowerCase();
+  const disruption = DEFENDER_END_PHASE.test(text)
+    ? [endPhaseDisruption(text)]
+    : [handDisruption(text, context), arsenalDisruption(text, context)];
   const classified = sum([
-    handDisruption(text, context),
-    arsenalDisruption(text, context),
+    ...disruption,
     cardAdvantage(text, context),
     damage(text),
     tokens(text),
