@@ -348,7 +348,7 @@ function deckOut(d: {
   const legality = formatLegalityIssues(cardData, d.decklist, d.format);
   const cardIssues = legality.flatMap((issue) => isDeckConstructionIssue(issue) ? [] : [issue]);
   const bannedCards = [...new Set(
-    cardIssues.filter((issue) => issue.kind !== "future-card").map((issue) => issue.cardName),
+    cardIssues.filter((issue) => issue.kind !== "future-card").map((issue) => issue.cardLabel ?? issue.cardName),
   )];
   const futureCards = [...new Set(
     cardIssues.filter((issue) => issue.kind === "future-card").map((issue) => issue.cardName),

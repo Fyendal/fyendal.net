@@ -104,7 +104,7 @@ describe("BotOpponentModal", () => {
 
     expect(html).toContain("A defensive deck that blocks patiently and swings Decimator Great Axe every turn.");
     expect(html.indexOf("Decimator Great Axe")).toBeLessThan(html.indexOf("SAGE Kayo"));
-    expect(html).toContain('role="tooltip">Banned cards:\nDecimator Great Axe, Sirens of Safe Harbor');
+    expect(html).toContain('role="tooltip">Banned cards:\nDecimator Great Axe, Sirens of Safe Harbor (Blue)');
     expect(html).not.toContain('class="bot-new-ribbon"');
   });
 

@@ -231,6 +231,8 @@ export type FormatLegalityIssue =
       | "future-card";
     cardId: string;
     cardName: string;
+    /** Name qualified by pitch when only some pitches are banned. */
+    cardLabel?: string;
     message: string;
   }
   | DeckConstructionIssue;
@@ -354,6 +356,7 @@ export function formatLegalityIssues(
         kind: "banned-card",
         cardId: id,
         cardName: card.name,
+        ...(pitchLabel ? { cardLabel: `${card.name}${pitchLabel}` } : {}),
         message: `${card.name}${pitchLabel} is banned in ${banList.formatName}`,
       });
       continue;

@@ -32,7 +32,7 @@ describe("Classic Constructed shared decks", () => {
       .filter((deck) => formatLegalityIssues(cardData, deck.pool, deck.format).length > 0);
     expect(hidden.map((deck) => deck.id)).toEqual([
       "precon-ako", "precon-aaz", "precon-aio", "precon-ast", "precon-aac", "bot-cindra-head-jabs",
-      "precon-hala-masterclass", "bot-jarl", "bot-starvo-boss",
+      "bot-starvo-boss",
     ]);
     expect(hidden.map((deck) => cardData[deck.pool.heroId]!.name)).toEqual([
       "Kayo, Armed and Dangerous",
@@ -41,8 +41,6 @@ describe("Classic Constructed shared decks", () => {
       "Aurora, Shooting Star",
       "Arakni, 5L!p3d 7hRu 7h3 cR4X",
       "Cindra, Dracai of Retribution",
-      "Hala, Bladesaint of the Vow",
-      "Jarl Vetreiði",
       "Bravo, Star of the Show",
     ]);
   });
@@ -152,7 +150,7 @@ describe("Classic Constructed shared decks", () => {
       SBA028: 3, SBR021: 1, SUP262: 3, AJV014: 3, ELE147: 1,
       TER027: 2, ELE146: 3, AJV018: 3, SEA258: 3, AJV020: 3,
       ROS057: 3, ELE018: 2, IAR260: 3, EVR022: 2, ELE114: 1,
-      HVY209: 2, APS021: 2, SIY033: 2,
+      EVR029: 2, APS021: 2, SIY033: 2,
     });
     for (const id of [...pool.weaponIds, ...pool.equipmentPool, ...pool.deck, ...pool.sideboard!]) {
       expect(cardData[id], id).toBeTruthy();

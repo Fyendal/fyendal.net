@@ -178,7 +178,7 @@ function botCardWarnings(bot: BotOption): { banned: string[]; future: string[] }
   ];
   return {
     banned: [...new Set(issues.flatMap((issue) =>
-      isDeckConstructionIssue(issue) || issue.kind === "future-card" ? [] : [issue.cardName]))],
+      isDeckConstructionIssue(issue) || issue.kind === "future-card" ? [] : [issue.cardLabel ?? issue.cardName]))],
     future: [...new Set(cardIds.flatMap((id) => {
       const card = cardData[id];
       return card?.set && FUTURE_SET_CODES.has(card.set) ? [card.name] : [];
