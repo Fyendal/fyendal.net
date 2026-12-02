@@ -384,6 +384,15 @@ export function gravySolverRules(input: BotPolicyInput): HeroSolverRules {
           patch.goAgainIn = (view) => view.flag("pitchBlue") >= 2;
           patch.powerIn = (view) => (card.attack ?? data.attack ?? 0) + (view.flag("pitchBlue") >= 2 ? 1 : 0);
           break;
+        case "back alley breakline":
+        case "fearless confrontation": {
+          // Kept in hand for the deck-top action point or the instant; only a copy stuck in arsenal attacks.
+          const prior = patch.canPlay;
+          patch.uses = { handOnly: true, power: 0 };
+          patch.power = card.attack ?? data.attack ?? 0;
+          patch.canPlay = (view, self) => self.zone === "arsenal" && (prior?.(view, self) ?? true);
+          break;
+        }
         case "murderous rabble":
           patch.power = rabblePower;
           patch.uses = { power: rabblePower };

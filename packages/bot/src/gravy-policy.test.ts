@@ -40,6 +40,9 @@ const LOAN_SHARK = "SEA131";
 const LEYLINE = "MST193";
 const MURDEROUS_RABBLE = "SGB024";
 const TIP_THE_BARKEEP = "SEA132";
+const CODEX_OF_BLOODROT = "OUT159";
+const CODEX_OF_FRAILTY = "OUT160";
+const FEARLESS_CONFRONTATION = "MPG128";
 const COMPASS_LOOK = "Compass of Sunken Depths ability";
 const HOOK_BAIT = "Gold-Baited Hook ability";
 const BOOTS = "Mage Master Boots ability";
@@ -89,6 +92,14 @@ function input(state: Game): BotPolicyInput {
   return {
     seat: 0, view: projectStateFor(state, 0), legal, cards: cardData, state, decklists: decklistsFromState(state, 0),
   };
+}
+
+/** Hand the opponent the action phase with priority. */
+function opponentActs(state: Game): void {
+  state.players[1]!.resources = 3;
+  state.players[1]!.actionPoints = 1;
+  state.activePlayer = 1;
+  state.priorityPlayer = 1;
 }
 
 /** The opponent never blocks or responds. */
@@ -460,6 +471,49 @@ describe("Gravy arsenal", () => {
     expect(arsenalAfter([RICHES])).toEqual([]);
     expect(arsenalAfter([EYE_OF_OPHIDIA, RICHES])).toEqual([]);
   });
+
+  it("attacks with Back Alley Breakline or Fearless Confrontation only out of arsenal", () => {
+    for (const cardId of [BACK_ALLEY, FEARLESS_CONFRONTATION]) {
+      const held = newGame();
+      replaceHand(held, 0, [cardId, EYE_OF_OPHIDIA]);
+      expect(playTurn(held).actions).not.toContain(named(cardId));
+      const stuck = newGame();
+      replaceHand(stuck, 0, [EYE_OF_OPHIDIA]);
+      setArsenal(stuck, cardId);
+      expect(playTurn(stuck).actions).toContain(named(cardId));
+    }
+  });
+
+  /** What Gravy arsenals when the opponent resolves `codexId`. */
+  const codexArsenal = (codexId: string, zone: "hand" | "graveyard", cardIds: readonly string[]) => {
+    let state = newGame();
+    const codex = { instanceId: state.nextInstanceId++, cardId: codexId, owner: 1 as const };
+    state.players[1]!.hand = [codex];
+    state.players[0]![zone] = cardIds.map((cardId) => ({ instanceId: state.nextInstanceId++, cardId, owner: 0 }));
+    opponentActs(state);
+    state = apply(state, 1, legalIntents(state, 1).find((intent) =>
+      intent.kind === "play-card" && intent.instanceId === codex.instanceId
+    )!);
+    while (state.pendingDecision?.kind === "priority-window") state = apply(state, actor(state), { kind: "pass" });
+    expect(state.pendingDecision).toMatchObject({ kind: "choose-target", player: 0 });
+    state = apply(state, 0, chooseGravyIntent(input(state)));
+    return state.players[0]!.arsenal.map((card) => card.cardId);
+  };
+  const frailtyArsenal = (graveyard: readonly string[]) => codexArsenal(CODEX_OF_FRAILTY, "graveyard", graveyard);
+
+  it("arsenals the card worth most there when an opposing Codex forces one", () => {
+    expect(frailtyArsenal([BACK_ALLEY, CONQUEROR, BACK_ALLEY])).toEqual([CONQUEROR]);
+    expect(codexArsenal(CODEX_OF_BLOODROT, "hand", [BACK_ALLEY, CONQUEROR, EYE_OF_OPHIDIA])).toEqual([CONQUEROR]);
+  });
+
+  it("arsenals Back Alley Breakline or Fearless Confrontation only when forced", () => {
+    expect(arsenalAfter([BACK_ALLEY])).toEqual([]);
+    expect(arsenalAfter([FEARLESS_CONFRONTATION])).toEqual([]);
+    expect(frailtyArsenal([BACK_ALLEY, MURDEROUS_RABBLE, BACK_ALLEY, FEARLESS_CONFRONTATION]))
+      .toEqual([MURDEROUS_RABBLE]);
+    expect(frailtyArsenal([BACK_ALLEY, BACK_ALLEY])).toEqual([BACK_ALLEY]);
+    expect(frailtyArsenal([FEARLESS_CONFRONTATION])).toEqual([FEARLESS_CONFRONTATION]);
+  });
 });
 
 describe("Gravy Gold-Baited Hook", () => {
@@ -604,10 +658,7 @@ describe("Gravy allies on the opponent's turn", () => {
     const cardId = findPrinting("Driving Blade", 1)!.id;
     const attack = { instanceId: state.nextInstanceId++, cardId, owner: 1 as const };
     attacker.hand = [attack, ...attacker.hand.slice(0, 3)];
-    attacker.resources = 3;
-    attacker.actionPoints = 1;
-    state.activePlayer = 1;
-    state.priorityPlayer = 1;
+    opponentActs(state);
     state = apply(state, 1, legalIntents(state, 1).find((intent) =>
       intent.kind === "play-card" && intent.instanceId === attack.instanceId && intent.targetAllyId === undefined
     )!);
@@ -636,6 +687,74 @@ describe("Gravy allies on the opponent's turn", () => {
     state = opponentAttacks(state);
     state.players[1]!.hand = [];
     expect(taunts(state, chum)).toBe(false);
+  });
+
+  const weaponPower = (state: Game) => cardData[state.players[1]!.weapons[0]!.cardId]!.attack!;
+  const handIds = (state: Game) => state.players[0]!.hand.map((card) => card.cardId);
+  const boardIds = (state: Game) => state.players[0]!.board.map((card) => card.cardId);
+
+  /** The opponent swings their weapon at Gravy's hero, or at `allyId`. Gravy
+   * answers each decision, taking the attack unblocked when `unblocked`. */
+  function weaponSwing(state: Game, allyId?: number, unblocked = false): Game {
+    const weapon = state.players[1]!.weapons[0]!.instanceId;
+    state.players[1]!.hand = [];
+    opponentActs(state);
+    state = apply(state, 1, legalIntents(state, 1).find((intent) =>
+      intent.kind === "activate-ability" && intent.sourceInstanceId === weapon && intent.targetAllyId === allyId
+    )!);
+    const open = () =>
+      state.stack.length > 0 || state.pendingDecision !== null || state.chain.some((link) => !link.resolved);
+    for (let step = 0; step < 40 && open() && state.winner === null; step++) {
+      const seat = actor(state);
+      const takes = unblocked && seat === 0 && state.pendingDecision?.kind === "defend";
+      const intent: GameIntent = takes ? { kind: "defend", instanceIds: [] } :
+        seat === 0 ? chooseGravyIntent(input(state)) : passive(state, 1);
+      state = apply(state, seat, intent);
+    }
+    return state;
+  }
+
+  it("discards Fearless Confrontation to save an ally from an exactly lethal attack", () => {
+    let state = newGame();
+    const swabbie = addToBoard(state, SWABBIE, { life: weaponPower(state) });
+    replaceHand(state, 0, [FEARLESS_CONFRONTATION, FEARLESS_CONFRONTATION]);
+    state = weaponSwing(state, swabbie);
+    expect(boardIds(state)).toContain(SWABBIE);
+    expect(handIds(state)).toEqual([FEARLESS_CONFRONTATION]);
+  });
+
+  it("keeps Fearless Confrontation when one power less still destroys the ally", () => {
+    let state = newGame();
+    const swabbie = addToBoard(state, SWABBIE, { life: weaponPower(state) - 1 });
+    replaceHand(state, 0, [FEARLESS_CONFRONTATION]);
+    state = weaponSwing(state, swabbie);
+    expect(boardIds(state)).not.toContain(SWABBIE);
+    expect(handIds(state)).toEqual([FEARLESS_CONFRONTATION]);
+  });
+
+  it("keeps Fearless Confrontation when the ally survives anyway", () => {
+    let state = newGame();
+    const swabbie = addToBoard(state, SWABBIE, { life: weaponPower(state) + 1 });
+    replaceHand(state, 0, [FEARLESS_CONFRONTATION]);
+    state = weaponSwing(state, swabbie);
+    expect(boardIds(state)).toContain(SWABBIE);
+    expect(handIds(state)).toEqual([FEARLESS_CONFRONTATION]);
+  });
+
+  it("discards Fearless Confrontation to survive an exactly lethal unblocked attack", () => {
+    let state = newGame();
+    replaceHand(state, 0, [FEARLESS_CONFRONTATION]);
+    state.players[0]!.life = weaponPower(state);
+    state = weaponSwing(state, undefined, true);
+    expect(state.winner).toBeNull();
+    expect(handIds(state)).toEqual([]);
+  });
+
+  it("keeps Fearless Confrontation against an unblocked attack that is not lethal", () => {
+    let state = newGame();
+    replaceHand(state, 0, [FEARLESS_CONFRONTATION]);
+    state = weaponSwing(state, undefined, true);
+    expect(handIds(state)).toEqual([FEARLESS_CONFRONTATION]);
   });
 });
 

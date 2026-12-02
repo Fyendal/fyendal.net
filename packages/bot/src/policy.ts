@@ -596,6 +596,27 @@ export function scoreArsenalChoice(
   return intent.optionId === "pass" || !card ? 0 : value(card, input);
 }
 
+const ARSENAL_FILL_PROMPTS: ReadonlySet<string> = new Set([
+  "card.out.arsenal.attack.choose",
+  "card.out.arsenal.card.choose",
+]);
+
+/** Card effects that put the chosen card into our arsenal rank it by arsenal
+ * value, not by what is cheapest to give up. */
+function arsenalFillScore(
+  intent: ChooseIntent,
+  input: BotPolicyInput,
+  value: BotPolicyScorers["nextTurnArsenal"],
+): number | undefined {
+  const decision = input.view.pendingDecision;
+  if (!ARSENAL_FILL_PROMPTS.has(decision?.promptMessage?.id ?? "")) return undefined;
+  const card = optionCard(intent, input);
+  // The prompt is shared with effects that pick a card already in arsenal.
+  const held = input.view.players[input.seat].arsenal;
+  if (card && held.some((other) => other.instanceId === card.instanceId)) return undefined;
+  return scoreArsenalChoice(intent, input, value);
+}
+
 export function scoreSpendCardChoice(
   intent: ChooseIntent,
   input: BotPolicyInput,
@@ -2211,7 +2232,9 @@ function scoreIntent(
   let score: number;
   switch (intent.kind) {
     case "defend": score = scorers.defend(intent, input, own); break;
-    case "choose": score = scorers.choose(intent, input); break;
+    case "choose":
+      score = arsenalFillScore(intent, input, scorers.nextTurnArsenal) ?? scorers.choose(intent, input);
+      break;
     // A subset scores as the sum of its cards' single-pick scores.
     case "choose-many":
       score = intent.optionIds.reduce(

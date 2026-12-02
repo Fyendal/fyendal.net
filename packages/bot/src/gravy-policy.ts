@@ -45,6 +45,7 @@ import {
   scoreTacticalRoot,
   shouldPreserveOpeningHand,
   spendsOpeningArsenalReserve,
+  stackedEffectAmount,
   type BotPolicyInput,
   type ResponseModel,
 } from "./policy.js";
@@ -205,6 +206,29 @@ function sawbonesPreventValue(sawbones: CardView, input: BotPolicyInput): number
   return link.targetAlly === undefined && incoming >= input.view.players[input.seat].life ? Infinity : -Infinity;
 }
 
+/** Fearless Confrontation takes one power off an attack: enough to save an
+ * ally, or the hero, from an exactly lethal one once blocks are in. */
+function fearlessValue(card: CardView, input: BotPolicyInput): number {
+  const link = currentLink(input);
+  if (!link || link.attackingCard.owner === input.seat) return -Infinity;
+  if (input.view.pendingDecision?.kind !== "defense-reaction") return -Infinity;
+  // A copy still on the stack has not lowered the attack yet.
+  if (stackedEffectAmount(input, functionalKey(input.cards[card.cardId]), 1) > 0) return -Infinity;
+  const ally = link.targetAlly;
+  if (!ally) {
+    return link.attackValue - link.defenseValue === input.view.players[input.seat].life ? Infinity : -Infinity;
+  }
+  if (link.attackValue !== allyLethalThreshold(ally, input)) return -Infinity;
+  // The saved ally is back at its base life in the end phase.
+  return boardAllyValue({ ...ally, life: undefined }, input) - lossWithoutDraw(card, input);
+}
+
+/** Reactive score of an instant-speed effect worth `value` damage; Infinity must be used. */
+function scoreReactiveValue(value: number): number {
+  if (value === Infinity) return 500;
+  return value > 0 ? 5 + value * POINTS : -100;
+}
+
 function scoreAllyAbility(
   intent: Extract<GameIntent, { kind: "activate-ability" }>,
   card: CardView,
@@ -216,8 +240,7 @@ function scoreAllyAbility(
   let value = -Infinity;
   if (key === CHUM_KEY) value = chumTauntValue(card, input);
   else if (key === SAWBONES_KEY) value = sawbonesPreventValue(card, input);
-  if (value === Infinity) return 500;
-  return value > 0 ? 5 + value * POINTS : -100;
+  return scoreReactiveValue(value);
 }
 
 function scorePlay(intent: GameIntent, input: BotPolicyInput, own: ReadonlyMap<number, CardView>): number {
@@ -236,6 +259,7 @@ function scorePlay(intent: GameIntent, input: BotPolicyInput, own: ReadonlyMap<n
   let score: number;
 
   if (intent.kind === "activate-ability") {
+    if (named(data) === "fearless confrontation") return scoreReactiveValue(fearlessValue(card, input));
     const ally = scoreAllyAbility(intent, card, input);
     if (ally !== undefined) return ally;
     score = mine ? rank || -100 : -100;
